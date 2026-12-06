@@ -7,6 +7,13 @@ module.exports = defineConfig([
   expoConfig,
   eslintPluginPrettierRecommended,
   {
-    ignores: ["dist/*", ".expo/*", "expo-env.d.ts"],
+    // plop generators run in Node (CommonJS)
+    files: ["generators/**/*.js"],
+    languageOptions: {
+      globals: { __dirname: "readonly", require: "readonly", module: "writable" },
+    },
+  },
+  {
+    ignores: ["dist/*", ".expo/*", "coverage/*", "expo-env.d.ts"],
   },
 ]);
