@@ -11,6 +11,7 @@ import { useEffect } from "react";
 import { tokens } from "@/constants/tokens";
 import { textStyles } from "@/constants/typography";
 import { rehydrateFavorites } from "@/store/favorites";
+import { rehydrateTrips } from "@/store/trips";
 
 const pushedScreenOptions = {
   headerShown: true,
@@ -39,6 +40,7 @@ export default function RootLayout() {
   // After mount, so the web build's first render matches the server HTML.
   useEffect(() => {
     void rehydrateFavorites();
+    void rehydrateTrips();
   }, []);
 
   useEffect(() => {

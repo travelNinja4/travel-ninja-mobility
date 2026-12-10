@@ -21,9 +21,10 @@ import Button from "@/components/Button";
 import SavedTourCard from "@/components/SavedTourCard";
 import type { Tour } from "@/constants/mockTours";
 import { tokens } from "@/constants/tokens";
+import { getGridMetrics } from "@/utils/gridMetrics";
 import { useWindowWidth } from "@/utils/useWindowWidth";
 
-import { EMPTY_ICON_SIZE, getGridMetrics, styles } from "./Favorites.styles";
+import { EMPTY_ICON_SIZE, styles } from "./Favorites.styles";
 
 /**
  * Define the props available for the Favorites component.

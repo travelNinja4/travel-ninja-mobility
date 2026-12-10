@@ -3,6 +3,7 @@ import { Redirect, router, useLocalSearchParams } from "expo-router";
 import Payment from "@/components/Payment";
 import { findMockTour, type Tour } from "@/constants/mockTours";
 import { useBookingStore } from "@/store/booking";
+import { useTripsStore } from "@/store/trips";
 import { bookingReference } from "@/utils/bookingReference";
 
 /** Stand-in for the payment gateway round trip. */
@@ -18,6 +19,7 @@ export default function PaymentScreen() {
   const lead = useBookingStore((s) => s.lead);
   const setPaymentMethod = useBookingStore((s) => s.setPaymentMethod);
   const confirmBooking = useBookingStore((s) => s.confirmBooking);
+  const addBooking = useTripsStore((s) => s.addBooking);
 
   if (!tour) return <Redirect href="/explore" />;
   // No draft (deep link or refresh), or traveler details were skipped.
@@ -30,12 +32,17 @@ export default function PaymentScreen() {
   // TODO: create the booking and charge through the payment gateway.
   const pay = async (paidTour: Tour) => {
     await new Promise((resolve) => setTimeout(resolve, MOCK_PAYMENT_DELAY_MS));
-    confirmBooking({
-      reference: bookingReference(paidTour.departureDate),
+    const reference = bookingReference(paidTour.departureDate);
+    confirmBooking({ reference, tourId: paidTour.id, seats, amount: total, paymentMethod });
+    addBooking({
+      reference,
       tourId: paidTour.id,
+      departureDate: paidTour.departureDate,
+      returnDate: paidTour.returnDate,
       seats,
       amount: total,
-      paymentMethod,
+      status: "confirmed",
+      bookedAt: Date.now(),
     });
     // Unwind the booking steps first so back from the confirmation can't reopen payment.
     router.dismissTo({ pathname: "/tours/[id]", params: { id: paidTour.id } });
