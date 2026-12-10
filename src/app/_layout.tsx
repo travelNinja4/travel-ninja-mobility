@@ -10,6 +10,7 @@ import { useEffect } from "react";
 
 import { tokens } from "@/constants/tokens";
 import { textStyles } from "@/constants/typography";
+import { rehydrateFavorites } from "@/store/favorites";
 
 const pushedScreenOptions = {
   headerShown: true,
@@ -35,6 +36,11 @@ export default function RootLayout() {
   });
   const ready = loaded || !!error;
 
+  // After mount, so the web build's first render matches the server HTML.
+  useEffect(() => {
+    void rehydrateFavorites();
+  }, []);
+
   useEffect(() => {
     if (ready) SplashScreen.hide();
   }, [ready]);
@@ -58,7 +64,7 @@ export default function RootLayout() {
         options={{ animation: "fade", gestureEnabled: false }}
       />
       {/* Pushed from the header heart and bell; native header gives a back button everywhere. */}
-      <Stack.Screen name="favorites" options={{ ...pushedScreenOptions, title: "Saved" }} />
+      <Stack.Screen name="favorites" options={{ ...pushedScreenOptions, title: "Saved tours" }} />
       <Stack.Screen
         name="notifications"
         options={{ ...pushedScreenOptions, title: "Notifications" }}

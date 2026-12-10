@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { mockTours } from "@/constants/mockTours";
+import { useFavoritesStore } from "@/store/favorites";
 import { useWindowWidth } from "@/utils/useWindowWidth";
 
 import TourDetail from "./TourDetail";
@@ -25,6 +26,7 @@ describe("TourDetail", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    useFavoritesStore.getState().reset();
   });
 
   /**
@@ -80,7 +82,7 @@ describe("TourDetail", () => {
 
   /**
    * @test
-   * Back and save live in the gallery overlay; save toggles locally.
+   * Back and save live in the gallery overlay; save goes to the favourites store.
    */
   it("goes back and toggles save", async () => {
     mockWindow(390);
@@ -90,6 +92,21 @@ describe("TourDetail", () => {
     expect(baseProps.onBack).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(screen.getByRole("button", { name: "Save tour" }));
+    expect(screen.getByRole("button", { name: "Remove from saved" })).toBeSelected();
+    expect(useFavoritesStore.getState().savedAt).toHaveProperty(tour.id);
+
+    await fireEvent.press(screen.getByRole("button", { name: "Remove from saved" }));
+    expect(useFavoritesStore.getState().savedAt).not.toHaveProperty(tour.id);
+  });
+
+  /**
+   * @test
+   * A tour saved elsewhere (e.g. from Explore) opens already hearted.
+   */
+  it("shows a tour saved elsewhere as saved", async () => {
+    mockWindow(390);
+    useFavoritesStore.getState().toggleFavorite(tour.id);
+    await render(<TourDetail {...baseProps} />);
     expect(screen.getByRole("button", { name: "Remove from saved" })).toBeSelected();
   });
 

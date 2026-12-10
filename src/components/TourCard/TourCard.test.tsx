@@ -44,6 +44,27 @@ describe("TourCard", () => {
 
   /**
    * @test
+   * The heart only shows with onToggleSave, reflects isSaved, and doesn't open the card.
+   */
+  it("toggles save from the heart without opening the tour", async () => {
+    const onPress = jest.fn();
+    const onToggleSave = jest.fn();
+    const { rerender } = await render(
+      <TourCard tour={tour} onPress={onPress} onToggleSave={onToggleSave} />,
+    );
+
+    await fireEvent.press(screen.getByRole("button", { name: "Save Coorg Weekend Escape" }));
+    expect(onToggleSave).toHaveBeenCalledWith(tour);
+    expect(onPress).not.toHaveBeenCalled();
+
+    await rerender(<TourCard tour={tour} onPress={onPress} onToggleSave={onToggleSave} isSaved />);
+    expect(
+      screen.getByRole("button", { name: "Remove Coorg Weekend Escape from saved" }),
+    ).toBeSelected();
+  });
+
+  /**
+   * @test
    * Singular "day" for one-day tours.
    */
   it("uses the singular for a one-day tour", async () => {
