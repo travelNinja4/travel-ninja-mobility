@@ -17,7 +17,7 @@
 import * as Linking from "expo-linking";
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useRef } from "react";
 import {
   Platform,
   Pressable,
@@ -35,6 +35,7 @@ import TourGallery, { type TourGalleryHandle } from "@/components/TourGallery";
 import type { Tour } from "@/constants/mockTours";
 import { layout } from "@/constants/navigation";
 import { tokens } from "@/constants/tokens";
+import { useFavoritesStore, useIsFavorite } from "@/store/favorites";
 import { formatDate } from "@/utils/formatDate";
 import { useWindowWidth } from "@/utils/useWindowWidth";
 
@@ -106,8 +107,8 @@ export default function TourDetail({ tour, onBack, onSelectSeats }: TourDetailPr
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const galleryRef = useRef<TourGalleryHandle>(null);
-  // TODO: persist in a saved-tours store once favourites exist.
-  const [isSaved, setIsSaved] = useState(false);
+  const isSaved = useIsFavorite(tour.id);
+  const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
 
   const isWide = width >= layout.wideMinWidth;
   const isTablet = width >= layout.tabletMinWidth;
@@ -148,7 +149,7 @@ export default function TourDetail({ tour, onBack, onSelectSeats }: TourDetailPr
           topInset={insets.top}
           isSaved={isSaved}
           onBack={onBack}
-          onToggleSave={() => setIsSaved((saved) => !saved)}
+          onToggleSave={() => toggleFavorite(tour.id)}
           onShare={() => void shareTour(tour)}
         />
 

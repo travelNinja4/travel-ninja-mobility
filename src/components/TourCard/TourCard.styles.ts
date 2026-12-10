@@ -10,6 +10,8 @@ import { tokens } from "@/constants/tokens";
 import { fontFamily, fontSize, textStyles } from "@/constants/typography";
 
 export const STAR_SIZE = 14;
+export const SAVE_ICON_SIZE = 18;
+const SAVE_BUTTON_SIZE = 36;
 // Wide crop like the design; fixed ratio keeps every grid row the same height.
 const MEDIA_ASPECT_RATIO = 16 / 9;
 
@@ -44,6 +46,21 @@ export const styles = StyleSheet.create({
   badgeText: {
     ...textStyles.badge,
     color: tokens["color-success"],
+  },
+  saveButton: {
+    position: "absolute",
+    right: tokens["space-3"],
+    top: tokens["space-3"],
+    width: SAVE_BUTTON_SIZE,
+    height: SAVE_BUTTON_SIZE,
+    borderRadius: tokens["radius-full"],
+    backgroundColor: tokens["color-white-94"],
+    boxShadow: tokens["shadow-sm"],
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  saveButtonPressed: {
+    backgroundColor: tokens["color-surface-muted"],
   },
   body: {
     padding: tokens["space-4"],

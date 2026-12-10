@@ -26,6 +26,7 @@ import TourCard from "@/components/TourCard";
 import type { Tour } from "@/constants/mockTours";
 import { layout } from "@/constants/navigation";
 import { tokens } from "@/constants/tokens";
+import { useFavoritesStore, useIsFavorite } from "@/store/favorites";
 import { useWindowWidth } from "@/utils/useWindowWidth";
 
 import { getGridMetrics, styles } from "./Explore.styles";
@@ -38,6 +39,33 @@ interface ExploreProps {
   /** Shown in the greeting, e.g. "Hi, Sneha". */
   firstName?: string;
   onTourPress?: (tour: Tour) => void;
+}
+
+/**
+ * Each cell subscribes to its own saved flag, so hearting one tour re-renders
+ * one card instead of the whole grid.
+ */
+function SaveableTourCard({
+  tour,
+  onPress,
+  width,
+}: {
+  tour: Tour;
+  onPress?: (tour: Tour) => void;
+  width: number;
+}) {
+  const isSaved = useIsFavorite(tour.id);
+  const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
+  return (
+    <TourCard
+      tour={tour}
+      onPress={onPress}
+      isSaved={isSaved}
+      onToggleSave={() => toggleFavorite(tour.id)}
+      style={{ width }}
+      testID={`TourCard-${tour.id}`}
+    />
+  );
 }
 
 export default function Explore({ tours, firstName, onTourPress }: ExploreProps) {
@@ -77,12 +105,7 @@ export default function Explore({ tours, firstName, onTourPress }: ExploreProps)
       keyExtractor={(tour) => tour.id}
       numColumns={columns}
       renderItem={({ item }) => (
-        <TourCard
-          tour={item}
-          onPress={onTourPress}
-          style={{ width: cardWidth }}
-          testID={`TourCard-${item.id}`}
-        />
+        <SaveableTourCard tour={item} onPress={onTourPress} width={cardWidth} />
       )}
       ListHeaderComponent={header}
       ListEmptyComponent={<Text style={styles.empty}>No featured tours right now.</Text>}

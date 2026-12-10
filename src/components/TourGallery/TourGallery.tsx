@@ -17,7 +17,14 @@
 
 import { Image } from "expo-image";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { type Ref, useImperativeHandle, useRef, useState } from "react";
+import {
+  isValidElement,
+  type ReactElement,
+  type Ref,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import {
   FlatList,
   type NativeScrollEvent,
@@ -28,6 +35,7 @@ import {
   View,
 } from "react-native";
 
+import HeartIcon from "@/components/HeartIcon";
 import { tokens } from "@/constants/tokens";
 
 import { OVERLAY_ICON_SIZE, styles } from "./TourGallery.styles";
@@ -61,7 +69,8 @@ function OverlayButton({
   onPress,
   selected,
 }: {
-  icon: SymbolViewProps["name"];
+  /** A symbol name, or a ready-made icon element (e.g. the heart). */
+  icon: SymbolViewProps["name"] | ReactElement;
   label: string;
   onPress: () => void;
   selected?: boolean;
@@ -75,12 +84,16 @@ function OverlayButton({
       hitSlop={6}
       style={({ pressed }) => [styles.overlayButton, pressed && styles.overlayButtonPressed]}
     >
-      <SymbolView
-        name={icon}
-        size={OVERLAY_ICON_SIZE}
-        tintColor={selected ? tokens["color-danger"] : tokens["color-text"]}
-        accessible={false}
-      />
+      {isValidElement(icon) ? (
+        icon
+      ) : (
+        <SymbolView
+          name={icon}
+          size={OVERLAY_ICON_SIZE}
+          tintColor={selected ? tokens["color-danger"] : tokens["color-text"]}
+          accessible={false}
+        />
+      )}
     </Pressable>
   );
 }
@@ -157,9 +170,11 @@ export default function TourGallery({
         <View style={styles.topBarEnd}>
           <OverlayButton
             icon={
-              isSaved
-                ? { ios: "heart.fill", android: "favorite", web: "favorite" }
-                : { ios: "heart", android: "favorite", web: "favorite" }
+              <HeartIcon
+                filled={isSaved}
+                size={OVERLAY_ICON_SIZE}
+                color={isSaved ? tokens["color-danger"] : tokens["color-text"]}
+              />
             }
             label={isSaved ? "Remove from saved" : "Save tour"}
             onPress={onToggleSave}

@@ -16,11 +16,12 @@ import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
 import { Pressable, type StyleProp, Text, View, type ViewStyle } from "react-native";
 
+import HeartIcon from "@/components/HeartIcon";
 import type { Tour } from "@/constants/mockTours";
 import { tokens } from "@/constants/tokens";
 import { formatInr } from "@/utils/formatInr";
 
-import { STAR_SIZE, styles } from "./TourCard.styles";
+import { SAVE_ICON_SIZE, STAR_SIZE, styles } from "./TourCard.styles";
 
 /**
  * Define the props available for the TourCard component.
@@ -29,11 +30,21 @@ interface TourCardProps {
   tour: Tour;
   /** Omit to render a non-interactive card. */
   onPress?: (tour: Tour) => void;
+  isSaved?: boolean;
+  /** Shows a heart over the photo. Omit to hide it. */
+  onToggleSave?: (tour: Tour) => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-export default function TourCard({ tour, onPress, style, testID = "TourCardTest" }: TourCardProps) {
+export default function TourCard({
+  tour,
+  onPress,
+  isSaved = false,
+  onToggleSave,
+  style,
+  testID = "TourCardTest",
+}: TourCardProps) {
   const price = formatInr(tour.price);
   const days = `${tour.durationDays} ${tour.durationDays === 1 ? "day" : "days"}`;
 
@@ -61,6 +72,23 @@ export default function TourCard({ tour, onPress, style, testID = "TourCardTest"
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{tour.category}</Text>
         </View>
+        {onToggleSave ? (
+          <Pressable
+            onPress={() => onToggleSave(tour)}
+            accessibilityRole="button"
+            accessibilityLabel={isSaved ? `Remove ${tour.title} from saved` : `Save ${tour.title}`}
+            accessibilityState={{ selected: isSaved }}
+            hitSlop={8}
+            testID={`${testID}-save`}
+            style={({ pressed }) => [styles.saveButton, pressed && styles.saveButtonPressed]}
+          >
+            <HeartIcon
+              filled={isSaved}
+              size={SAVE_ICON_SIZE}
+              color={isSaved ? tokens["color-danger"] : tokens["color-text"]}
+            />
+          </Pressable>
+        ) : null}
       </View>
 
       <View style={styles.body}>
