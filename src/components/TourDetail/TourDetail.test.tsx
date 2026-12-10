@@ -1,0 +1,107 @@
+import { fireEvent, render as rtlRender, screen } from "@testing-library/react-native";
+import type { ReactElement } from "react";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+
+import { mockTours } from "@/constants/mockTours";
+import { useWindowWidth } from "@/utils/useWindowWidth";
+
+import TourDetail from "./TourDetail";
+
+jest.mock("@/utils/useWindowWidth", () => ({ useWindowWidth: jest.fn() }));
+
+const mockWindow = (width: number) => (useWindowWidth as jest.Mock).mockReturnValue(width);
+
+const metrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 47, left: 0, right: 0, bottom: 34 },
+};
+const render = (ui: ReactElement) =>
+  rtlRender(<SafeAreaProvider initialMetrics={metrics}>{ui}</SafeAreaProvider>);
+
+const tour = mockTours[0]; // Coorg Weekend Escape
+
+describe("TourDetail", () => {
+  const baseProps = { tour, onBack: jest.fn(), onSelectSeats: jest.fn() };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  /**
+   * @test
+   * Every section the agency fills in is shown.
+   */
+  it("renders the tour's details", async () => {
+    mockWindow(390);
+    await render(<TourDetail {...baseProps} />);
+
+    expect(screen.getByRole("header", { name: "Coorg Weekend Escape" })).toBeOnTheScreen();
+    expect(screen.getByText("Nature · Coorg, Karnataka")).toBeOnTheScreen();
+    expect(screen.getByText("4.8 (42 reviews)")).toBeOnTheScreen();
+    expect(screen.getByText("4 seats left")).toBeOnTheScreen();
+    expect(screen.getByText("Priya Nair")).toBeOnTheScreen();
+
+    expect(screen.getByText("3 days")).toBeOnTheScreen();
+    expect(screen.getByText("15 Jan 2027")).toBeOnTheScreen();
+    expect(screen.getByText("17 Jan 2027")).toBeOnTheScreen();
+    expect(screen.getByText("16 seats")).toBeOnTheScreen();
+
+    expect(screen.getByText(tour.description)).toBeOnTheScreen();
+    expect(screen.getByText("Arrival & plantation walk")).toBeOnTheScreen();
+    expect(screen.getByText("2 nights homestay")).toBeOnTheScreen();
+    expect(screen.getByText("Travel to Coorg")).toBeOnTheScreen();
+    expect(screen.getByText(tour.cancellationPolicy)).toBeOnTheScreen();
+  });
+
+  /**
+   * @test
+   * Phone: bottom bar CTA, passing the tour to the handler.
+   */
+  it("books from the bottom bar on phones", async () => {
+    mockWindow(390);
+    await render(<TourDetail {...baseProps} />);
+
+    expect(screen.getByText("₹12,500")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Select seats" }));
+    expect(baseProps.onSelectSeats).toHaveBeenCalledWith(tour);
+  });
+
+  /**
+   * @test
+   * Wide web: the side card replaces the bar and shows the date range.
+   */
+  it("books from the side card on wide windows", async () => {
+    mockWindow(1440);
+    await render(<TourDetail {...baseProps} />);
+
+    expect(screen.getByText("15 Jan 2027 – 17 Jan 2027")).toBeOnTheScreen();
+    expect(screen.getAllByRole("button", { name: "Select seats" })).toHaveLength(1);
+  });
+
+  /**
+   * @test
+   * Back and save live in the gallery overlay; save toggles locally.
+   */
+  it("goes back and toggles save", async () => {
+    mockWindow(390);
+    await render(<TourDetail {...baseProps} />);
+
+    await fireEvent.press(screen.getByRole("button", { name: "Back" }));
+    expect(baseProps.onBack).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByRole("button", { name: "Save tour" }));
+    expect(screen.getByRole("button", { name: "Remove from saved" })).toBeSelected();
+  });
+
+  /**
+   * @test
+   * One thumbnail per gallery photo.
+   */
+  it("shows a thumbnail per photo", async () => {
+    mockWindow(390);
+    await render(<TourDetail {...baseProps} />);
+    expect(screen.getAllByRole("button", { name: /^Show photo/ })).toHaveLength(
+      tour.gallery.length,
+    );
+  });
+});

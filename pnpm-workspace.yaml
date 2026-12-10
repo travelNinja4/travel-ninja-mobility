@@ -1,0 +1,4 @@
+# Hoisted node_modules, as create-expo-app sets up for pnpm. Some React Native
+# libraries still break under pnpm's isolated layout.
+# https://docs.expo.dev/guides/monorepos/
+nodeLinker: hoisted

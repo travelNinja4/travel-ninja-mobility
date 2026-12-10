@@ -4,7 +4,7 @@ dist/
 web-build/
 ios/
 android/
-package-lock.json
+pnpm-lock.yaml
 expo-env.d.ts
 
 # plop templates (Handlebars around TS — not formattable)

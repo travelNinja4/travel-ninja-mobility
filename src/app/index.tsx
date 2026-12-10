@@ -1,17 +1,8 @@
-import { Text, View, StyleSheet } from "react-native";
+import { router } from "expo-router";
+
+import Splash from "@/components/Splash";
 
 export default function Index() {
-  return (
-    <View style={styles.container}>
-      <Text>Edit src/app/index.tsx to edit this screen.</Text>
-    </View>
-  );
+  // replace, not push: back from login shouldn't land on the splash again.
+  return <Splash onContinue={() => router.replace("/login")} />;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});
