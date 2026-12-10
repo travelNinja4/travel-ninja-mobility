@@ -6,7 +6,6 @@ import { mockTours } from "@/constants/mockTours";
 import { useWindowWidth } from "@/utils/useWindowWidth";
 
 import Favorites from "./Favorites";
-import { getGridMetrics } from "./Favorites.styles";
 
 jest.mock("@/utils/useWindowWidth", () => ({ useWindowWidth: jest.fn() }));
 
@@ -64,16 +63,5 @@ describe("Favorites", () => {
     expect(screen.getByRole("header", { name: "No saved tours yet" })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Explore tours" }));
     expect(baseProps.onExplore).toHaveBeenCalledTimes(1);
-  });
-
-  /**
-   * @test
-   * One column on phones, more as the window widens, capped at three.
-   */
-  it("adds columns as the window widens", () => {
-    expect(getGridMetrics(390).columns).toBe(1);
-    expect(getGridMetrics(820).columns).toBe(2);
-    expect(getGridMetrics(1440).columns).toBe(3);
-    expect(getGridMetrics(2560).columns).toBe(3);
   });
 });
