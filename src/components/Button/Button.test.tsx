@@ -36,6 +36,17 @@ describe("Button", () => {
 
   /**
    * @test
+   * The ghost variant renders the brand-coloured label on a transparent button.
+   */
+  it("renders the ghost variant", async () => {
+    await render(<Button {...baseProps} variant="ghost" label="Back to explore" />);
+    await fireEvent.press(screen.getByRole("button", { name: "Back to explore" }));
+    expect(screen.getByText("Back to explore")).toHaveStyle({ color: "#245c46" });
+    expect(baseProps.onPress).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * @test
    * A disabled button is marked disabled and ignores taps.
    */
   it("ignores taps when disabled", async () => {

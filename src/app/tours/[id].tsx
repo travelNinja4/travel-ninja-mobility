@@ -29,8 +29,7 @@ export default function TourDetailScreen() {
     <TourDetail
       tour={tour}
       onBack={goBack}
-      // TODO: push the seat picker once booking exists.
-      onSelectSeats={() => {}}
+      onSelectSeats={() => router.push({ pathname: "/book/[id]", params: { id: tour.id } })}
     />
   );
 }

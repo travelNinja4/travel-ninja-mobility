@@ -7,9 +7,10 @@
 import { StyleSheet } from "react-native";
 
 import { tokens } from "@/constants/tokens";
-import { fontFamily, fontSize, textStyles } from "@/constants/typography";
+import { fontFamily, fontSize, lineHeight, textStyles } from "@/constants/typography";
 
 export const FIELD_HEIGHT = 50;
+const MULTILINE_MIN_HEIGHT = 96;
 
 // Prefix and input share one text style so "+91" and the digits read as one value.
 const value = {
@@ -38,6 +39,13 @@ export const styles = StyleSheet.create({
     borderCurve: "continuous",
     backgroundColor: tokens["color-surface"],
   },
+  // Multiline: grows with its content from a three-line minimum.
+  fieldMultiline: {
+    height: "auto",
+    minHeight: MULTILINE_MIN_HEIGHT,
+    alignItems: "flex-start",
+    paddingVertical: tokens["space-3"],
+  },
   fieldFocused: {
     borderColor: tokens["color-brand"],
     boxShadow: `0 0 0 3px ${tokens["color-focus-ring"]}`,
@@ -63,6 +71,11 @@ export const styles = StyleSheet.create({
     // omit "none", but react-native-web passes it through to CSS.
     outlineStyle: "none" as "solid",
     outlineWidth: 0,
+  },
+  inputMultiline: {
+    height: "auto",
+    minHeight: MULTILINE_MIN_HEIGHT - tokens["space-3"] * 2,
+    lineHeight: lineHeight.lead,
   },
   inputDisabled: {
     color: tokens["color-text-muted"],

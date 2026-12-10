@@ -1,5 +1,5 @@
 /**
- * Pressable call-to-action in primary or secondary style, with optional left/right icons and loading state
+ * Pressable call-to-action in primary, secondary or ghost (text-only) style, with optional left/right icons and loading state
  *
  * @example
  * ```tsx
@@ -18,7 +18,21 @@ import { tokens } from "@/constants/tokens";
 
 import { styles } from "./Button.styles";
 
-type ButtonVariant = "primary" | "secondary";
+type ButtonVariant = "primary" | "secondary" | "ghost";
+
+const VARIANT_STYLES = {
+  primary: {
+    container: styles.primary,
+    pressed: styles.primaryPressed,
+    label: styles.primaryLabel,
+  },
+  secondary: {
+    container: styles.secondary,
+    pressed: styles.secondaryPressed,
+    label: styles.secondaryLabel,
+  },
+  ghost: { container: styles.ghost, pressed: styles.ghostPressed, label: styles.ghostLabel },
+} as const;
 
 /**
  * Define the props available for the Button component.
@@ -51,6 +65,7 @@ export default function Button({
 }: ButtonProps) {
   const isPrimary = variant === "primary";
   const inactive = disabled || loading;
+  const variantStyles = VARIANT_STYLES[variant];
 
   return (
     <Pressable
@@ -63,8 +78,8 @@ export default function Button({
       testID={testID}
       style={({ pressed }) => [
         styles.base,
-        isPrimary ? styles.primary : styles.secondary,
-        pressed && (isPrimary ? styles.primaryPressed : styles.secondaryPressed),
+        variantStyles.container,
+        pressed && variantStyles.pressed,
         disabled && styles.disabled,
       ]}
     >
@@ -76,9 +91,7 @@ export default function Button({
       ) : (
         <>
           {leftIcon}
-          <Text style={[styles.label, isPrimary ? styles.primaryLabel : styles.secondaryLabel]}>
-            {label}
-          </Text>
+          <Text style={[styles.label, variantStyles.label]}>{label}</Text>
           {rightIcon}
         </>
       )}

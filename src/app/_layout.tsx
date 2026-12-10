@@ -48,6 +48,15 @@ export default function RootLayout() {
       <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
       {/* Full screen, no tab bar: the gallery draws its own back button. */}
       <Stack.Screen name="tours/[id]" />
+      {/* Booking steps draw their own top bar so the keyboard handling spans the whole screen. */}
+      <Stack.Screen name="book/[id]/index" />
+      <Stack.Screen name="book/[id]/travelers" />
+      <Stack.Screen name="book/[id]/payment" />
+      {/* End of the flow: no swipe back into payment. */}
+      <Stack.Screen
+        name="book/[id]/confirmed"
+        options={{ animation: "fade", gestureEnabled: false }}
+      />
       {/* Pushed from the header heart and bell; native header gives a back button everywhere. */}
       <Stack.Screen name="favorites" options={{ ...pushedScreenOptions, title: "Saved" }} />
       <Stack.Screen
