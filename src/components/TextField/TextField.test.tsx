@@ -49,6 +49,18 @@ describe("TextField", () => {
 
   /**
    * @test
+   * Multiline fields grow with their content and align text to the top.
+   */
+  it("supports multiline input", async () => {
+    await render(<TextField {...baseProps} label="Special requests" multiline />);
+    const input = screen.getByLabelText("Special requests");
+    expect(input).toHaveProp("multiline", true);
+    expect(input).toHaveProp("textAlignVertical", "top");
+    expect(input).toHaveStyle({ height: "auto" });
+  });
+
+  /**
+   * @test
    * Shows the error message when one is given.
    */
   it("renders the error", async () => {

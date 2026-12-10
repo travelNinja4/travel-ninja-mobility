@@ -65,6 +65,7 @@ export default function TextField({
 }: TextFieldProps) {
   const inputRef = useRef<TextInputInstance>(null);
   const [focused, setFocused] = useState(false);
+  const multiline = !!inputProps.multiline;
 
   // Parents get the real TextInput (focus/blur/clear) while we keep our own handle
   // for focusing it when the prefix or padding is tapped.
@@ -80,6 +81,7 @@ export default function TextField({
         accessible={false}
         style={[
           styles.field,
+          multiline && styles.fieldMultiline,
           focused && styles.fieldFocused,
           !!error && styles.fieldError,
           !editable && styles.fieldDisabled,
@@ -105,7 +107,12 @@ export default function TextField({
           cursorColor={tokens["color-brand"]}
           selectionColor={tokens["color-brand"]}
           accessibilityLabel={accessibilityLabel ?? (prefix ? `${label}, ${prefix}` : label)}
-          style={[styles.input, !editable && styles.inputDisabled]}
+          textAlignVertical={multiline ? "top" : undefined}
+          style={[
+            styles.input,
+            multiline && styles.inputMultiline,
+            !editable && styles.inputDisabled,
+          ]}
           testID={`${testID}-input`}
           {...inputProps}
         />

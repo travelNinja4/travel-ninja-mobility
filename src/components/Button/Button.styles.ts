@@ -38,6 +38,13 @@ export const styles = StyleSheet.create({
   secondaryPressed: {
     backgroundColor: tokens["color-surface-muted"],
   },
+  ghost: {
+    backgroundColor: "transparent",
+    borderColor: "transparent",
+  },
+  ghostPressed: {
+    backgroundColor: tokens["color-brand-soft"],
+  },
   disabled: {
     opacity: 0.5,
   },
@@ -49,5 +56,8 @@ export const styles = StyleSheet.create({
   },
   secondaryLabel: {
     color: tokens["color-text"],
+  },
+  ghostLabel: {
+    color: tokens["color-brand"],
   },
 });
