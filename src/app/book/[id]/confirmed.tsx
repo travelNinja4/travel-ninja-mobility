@@ -34,8 +34,14 @@ export default function BookingConfirmedScreen() {
       seats={confirmation.seats}
       amount={confirmation.amount}
       agency={tour.agency}
-      // TODO: open the booking detail once Trips lists bookings.
-      onViewTrip={() => router.dismissTo("/trips")}
+      // Trips underneath, so back from the trip lands on the list rather than the finished flow.
+      onViewTrip={() => {
+        router.dismissTo("/trips");
+        router.push({
+          pathname: "/trips/[reference]",
+          params: { reference: confirmation.reference },
+        });
+      }}
       // TODO: open the agency chat once messaging exists.
       onMessageAgency={() => {}}
       onBackToExplore={backToExplore}

@@ -17,6 +17,8 @@ export default function PaymentScreen() {
   const seats = useBookingStore((s) => s.seats);
   const paymentMethod = useBookingStore((s) => s.paymentMethod);
   const lead = useBookingStore((s) => s.lead);
+  const guests = useBookingStore((s) => s.guests);
+  const specialRequests = useBookingStore((s) => s.specialRequests);
   const setPaymentMethod = useBookingStore((s) => s.setPaymentMethod);
   const confirmBooking = useBookingStore((s) => s.confirmBooking);
   const addBooking = useTripsStore((s) => s.addBooking);
@@ -43,6 +45,10 @@ export default function PaymentScreen() {
       amount: total,
       status: "confirmed",
       bookedAt: Date.now(),
+      lead,
+      guests,
+      specialRequests: specialRequests.trim() || undefined,
+      paymentMethod,
     });
     // Unwind the booking steps first so back from the confirmation can't reopen payment.
     router.dismissTo({ pathname: "/tours/[id]", params: { id: paidTour.id } });

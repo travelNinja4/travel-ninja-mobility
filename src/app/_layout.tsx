@@ -68,6 +68,10 @@ export default function RootLayout() {
       {/* Pushed from the header heart and bell; native header gives a back button everywhere. */}
       <Stack.Screen name="favorites" options={{ ...pushedScreenOptions, title: "Saved tours" }} />
       <Stack.Screen
+        name="trips/[reference]"
+        options={{ ...pushedScreenOptions, title: "Trip detail" }}
+      />
+      <Stack.Screen
         name="notifications"
         options={{ ...pushedScreenOptions, title: "Notifications" }}
       />

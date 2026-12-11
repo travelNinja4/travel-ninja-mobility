@@ -45,6 +45,14 @@ export const styles = StyleSheet.create({
   ghostPressed: {
     backgroundColor: tokens["color-brand-soft"],
   },
+  // Soft red fill, for actions like cancelling a booking.
+  danger: {
+    backgroundColor: tokens["color-danger-bg"],
+    borderColor: tokens["color-danger-bg"],
+  },
+  dangerPressed: {
+    borderColor: tokens["color-danger"],
+  },
   disabled: {
     opacity: 0.5,
   },
@@ -59,5 +67,8 @@ export const styles = StyleSheet.create({
   },
   ghostLabel: {
     color: tokens["color-brand"],
+  },
+  dangerLabel: {
+    color: tokens["color-danger"],
   },
 });

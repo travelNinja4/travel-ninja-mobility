@@ -26,6 +26,16 @@ describe("Button", () => {
 
   /**
    * @test
+   * The danger variant renders and responds like any other button.
+   */
+  it("supports the danger variant", async () => {
+    await render(<Button {...baseProps} label="Request cancellation" variant="danger" />);
+    await fireEvent.press(screen.getByRole("button", { name: "Request cancellation" }));
+    expect(baseProps.onPress).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * @test
    * Calls onPress when tapped.
    */
   it("calls onPress", async () => {
