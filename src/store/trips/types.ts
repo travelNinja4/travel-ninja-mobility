@@ -1,3 +1,5 @@
+import type { Guest, LeadTraveler, PaymentMethod } from "@/store/booking";
+
 export type BookingStatus = "confirmed" | "pending" | "completed" | "cancelled";
 
 /** A seat booking on one departure of a tour. */
@@ -14,6 +16,15 @@ export interface Booking {
   status: BookingStatus;
   /** When the booking was made (ms since epoch). */
   bookedAt: number;
+
+  // Optional: bookings saved before these fields existed don't have them.
+  lead?: LeadTraveler;
+  /** Everyone after the lead traveler, one per extra seat. */
+  guests?: Guest[];
+  specialRequests?: string;
+  paymentMethod?: PaymentMethod;
+  /** When the traveler cancelled (ms since epoch). */
+  cancelledAt?: number;
 }
 
 export interface TripsState {
@@ -22,6 +33,12 @@ export interface TripsState {
 
   /** Records a new booking. A booking with the same reference is replaced. */
   addBooking: (booking: Booking) => void;
+
+  /**
+   * Marks a booking cancelled. Works for bookings not made on this device
+   * too (the mocks): a cancelled copy is stored, which takes precedence.
+   */
+  cancelBooking: (booking: Booking) => void;
 
   /** Restores the store to its initial state. */
   reset: () => void;

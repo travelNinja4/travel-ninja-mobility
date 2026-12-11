@@ -1,5 +1,5 @@
 /**
- * Pressable call-to-action in primary, secondary or ghost (text-only) style, with optional left/right icons and loading state
+ * Pressable call-to-action in primary, secondary, ghost (text-only) or danger style, with optional left/right icons and loading state
  *
  * @example
  * ```tsx
@@ -18,7 +18,7 @@ import { tokens } from "@/constants/tokens";
 
 import { styles } from "./Button.styles";
 
-type ButtonVariant = "primary" | "secondary" | "ghost";
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 const VARIANT_STYLES = {
   primary: {
@@ -32,7 +32,15 @@ const VARIANT_STYLES = {
     label: styles.secondaryLabel,
   },
   ghost: { container: styles.ghost, pressed: styles.ghostPressed, label: styles.ghostLabel },
+  danger: { container: styles.danger, pressed: styles.dangerPressed, label: styles.dangerLabel },
 } as const;
+
+const SPINNER_COLORS: Record<ButtonVariant, string> = {
+  primary: tokens["color-on-brand"],
+  secondary: tokens["color-brand"],
+  ghost: tokens["color-brand"],
+  danger: tokens["color-danger"],
+};
 
 /**
  * Define the props available for the Button component.
@@ -63,7 +71,6 @@ export default function Button({
   accessibilityHint,
   testID = "ButtonTest",
 }: ButtonProps) {
-  const isPrimary = variant === "primary";
   const inactive = disabled || loading;
   const variantStyles = VARIANT_STYLES[variant];
 
@@ -84,10 +91,7 @@ export default function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator
-          color={isPrimary ? tokens["color-on-brand"] : tokens["color-brand"]}
-          testID={`${testID}-spinner`}
-        />
+        <ActivityIndicator color={SPINNER_COLORS[variant]} testID={`${testID}-spinner`} />
       ) : (
         <>
           {leftIcon}

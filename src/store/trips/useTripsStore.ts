@@ -32,6 +32,15 @@ export const useTripsStore = create<TripsState>()(
           bookings: [booking, ...bookings.filter((b) => b.reference !== booking.reference)],
         })),
 
+      // TODO: send the cancellation request to the bookings API.
+      cancelBooking: (booking) =>
+        set(({ bookings }) => {
+          const cancelled = { ...booking, status: "cancelled" as const, cancelledAt: Date.now() };
+          const index = bookings.findIndex((b) => b.reference === booking.reference);
+          if (index === -1) return { bookings: [cancelled, ...bookings] };
+          return { bookings: bookings.map((b, i) => (i === index ? cancelled : b)) };
+        }),
+
       reset: () => set(initialState),
     }),
     {
