@@ -1,10 +1,21 @@
 /**
- * Explore tab: greeting header with actions and a responsive grid of featured tour cards
+ * Explore tab: greeting header with actions, tour search with live suggestions, and a responsive grid of tour cards
  *
  * Phones get the design's single column with the brand row on top. Wider
  * windows fill the space with a grid: the column count comes from how many
  * cards of at least MIN_CARD_WIDTH fit, so it adapts to tablets, split
  * screens and any browser size rather than fixed device breakpoints.
+ *
+ * Search has two stages:
+ * - Typing shows suggestions (top destinations and tours). On wide web they
+ *   float under the field (a click outside closes them), with ↑/↓, Enter and Esc. On
+ *   phones and native tablets they replace the grid in the page flow, where
+ *   the keyboard can't cover them.
+ * - Submitting (Search, Enter, "See all results") or picking a destination
+ *   filters the grid itself. Clearing the field brings the featured tours back.
+ *
+ * The index is built once per tour list and each keystroke is matched through
+ * `useDeferredValue`, so typing stays responsive even on long lists.
  *
  * @example
  * ```tsx
@@ -17,19 +28,38 @@
  * ```
  */
 
-import { FlatList, Text, View } from "react-native";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
+import {
+  FlatList,
+  Platform,
+  Pressable,
+  Text,
+  type TextInputInstance,
+  type TextInputKeyPressEvent,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import BrandLogo from "@/components/BrandLogo";
 import HeaderActions from "@/components/HeaderActions";
+import SearchBar from "@/components/SearchBar";
+import SearchSuggestions from "@/components/SearchSuggestions";
 import TourCard from "@/components/TourCard";
 import type { Tour } from "@/constants/mockTours";
 import { layout } from "@/constants/navigation";
 import { tokens } from "@/constants/tokens";
 import { useFavoritesStore, useIsFavorite } from "@/store/favorites";
+import { buildTourSearchIndex, searchTours } from "@/utils/tourSearch";
 import { useWindowWidth } from "@/utils/useWindowWidth";
 
 import { getGridMetrics, styles } from "./Explore.styles";
+
+/** Suggestions stay short enough to scan; "See all results" shows the rest. */
+const SUGGESTED_TOURS = 5;
+const SUGGESTED_DESTINATIONS = 3;
+
+/** What the grid is currently filtered by. */
+type AppliedSearch = { kind: "query"; value: string } | { kind: "destination"; value: string };
 
 /**
  * Define the props available for the Explore component.
@@ -75,6 +105,133 @@ export default function Explore({ tours, firstName, onTourPress }: ExploreProps)
   const isWide = width >= layout.wideMinWidth;
   const { columns, cardWidth, gap, paddingHorizontal } = getGridMetrics(width);
   const greeting = firstName ? `Hi, ${firstName}` : undefined;
+  // A floating panel needs a mouse/keyboard and reliable hit-testing outside its
+  // parent, so it's web-only; everywhere else suggestions sit in the page.
+  const variant = isWide && Platform.OS === "web" ? "dropdown" : "inline";
+
+  const inputRef = useRef<TextInputInstance>(null);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [applied, setApplied] = useState<AppliedSearch | null>(null);
+
+  // Typing updates the field immediately; matching runs at lower priority.
+  const deferredQuery = useDeferredValue(query);
+  const index = useMemo(() => buildTourSearchIndex(tours), [tours]);
+  const suggestions = useMemo(
+    () =>
+      searchTours(index, deferredQuery, {
+        tourLimit: SUGGESTED_TOURS,
+        destinationLimit: SUGGESTED_DESTINATIONS,
+      }),
+    [index, deferredQuery],
+  );
+  const results = useMemo(() => {
+    if (!applied) return tours;
+    if (applied.kind === "destination") {
+      return tours.filter((tour) => tour.destination === applied.value);
+    }
+    return searchTours(index, applied.value).tours;
+  }, [tours, index, applied]);
+
+  const showSuggestions = open && query.trim().length > 0;
+  const suggestionCount = suggestions.destinations.length + suggestions.tours.length;
+
+  const close = () => {
+    setOpen(false);
+    setActiveIndex(-1);
+  };
+
+  const selectDestination = (name: string) => {
+    setQuery(name);
+    setApplied({ kind: "destination", value: name });
+    close();
+    inputRef.current?.blur();
+  };
+
+  const selectTour = (tour: Tour) => {
+    close();
+    inputRef.current?.blur();
+    onTourPress?.(tour);
+  };
+
+  const submit = () => {
+    // Enter on a highlighted row opens that row, like any combobox.
+    if (showSuggestions && activeIndex >= 0) {
+      const { destinations, tours: suggestedTours } = suggestions;
+      if (activeIndex < destinations.length) selectDestination(destinations[activeIndex].name);
+      else selectTour(suggestedTours[activeIndex - destinations.length]);
+      return;
+    }
+    const value = query.trim();
+    setApplied(value ? { kind: "query", value } : null);
+    close();
+    inputRef.current?.blur();
+  };
+
+  const changeText = (text: string) => {
+    setQuery(text);
+    setOpen(true);
+    setActiveIndex(-1);
+    // Emptying the field by hand means "show me everything again".
+    if (!text.trim()) setApplied(null);
+  };
+
+  const clear = () => {
+    setQuery("");
+    setApplied(null);
+    setActiveIndex(-1);
+  };
+
+  // Hardware keyboards only (web, iPad keyboards). Enter goes through onSubmitEditing.
+  const handleKeyPress = (event: TextInputKeyPressEvent) => {
+    const { key } = event.nativeEvent;
+    // Tab moves focus on, so the panel shouldn't linger.
+    if (key === "Escape" || key === "Tab") {
+      close();
+      return;
+    }
+    if (!showSuggestions || suggestionCount === 0) return;
+    if (key === "ArrowDown" || key === "ArrowUp") {
+      // Stop the caret jumping to the start/end of the text.
+      event.preventDefault();
+      const step = key === "ArrowDown" ? 1 : -1;
+      // -1 (nothing highlighted) sits between the last and first row.
+      setActiveIndex((current) => {
+        const next = current + step;
+        if (next >= suggestionCount) return -1;
+        if (next < -1) return suggestionCount - 1;
+        return next;
+      });
+    }
+  };
+
+  const suggestionPanel = showSuggestions ? (
+    <SearchSuggestions
+      variant={variant}
+      query={deferredQuery}
+      destinations={suggestions.destinations}
+      tours={suggestions.tours}
+      totalTours={suggestions.totalTours}
+      activeIndex={activeIndex}
+      onActiveIndexChange={setActiveIndex}
+      onSelectDestination={selectDestination}
+      onSelectTour={selectTour}
+      onSeeAll={() => {
+        setActiveIndex(-1);
+        setApplied({ kind: "query", value: query.trim() });
+        close();
+        inputRef.current?.blur();
+      }}
+    />
+  ) : null;
+  const inlineSuggestions = variant === "inline" && showSuggestions;
+
+  const sectionTitle = !applied
+    ? "Featured tours"
+    : applied.kind === "destination"
+      ? `Tours in ${applied.value}`
+      : `Results for “${applied.value}”`;
 
   const header = (
     <View style={styles.header}>
@@ -91,9 +248,57 @@ export default function Explore({ tours, firstName, onTourPress }: ExploreProps)
           <HeaderActions />
         </View>
       )}
-      <Text style={styles.sectionTitle} accessibilityRole="header">
-        Featured tours
-      </Text>
+
+      {variant === "dropdown" && showSuggestions ? (
+        <Pressable
+          onPress={close}
+          accessibilityLabel="Close suggestions"
+          style={styles.scrim}
+          testID="ExploreSearchScrim"
+        />
+      ) : null}
+
+      <View style={[styles.search, isWide && styles.searchWide]}>
+        <SearchBar
+          ref={inputRef}
+          value={query}
+          onChangeText={changeText}
+          onSubmit={submit}
+          onClear={clear}
+          onFocus={() => setOpen(true)}
+          onKeyPress={handleKeyPress}
+          showSubmitButton={isWide}
+          expanded={showSuggestions}
+          testID="ExploreSearch"
+        />
+        {variant === "dropdown" ? suggestionPanel : null}
+      </View>
+
+      {inlineSuggestions ? (
+        suggestionPanel
+      ) : (
+        <View style={styles.sectionRow}>
+          <Text style={styles.sectionTitle} accessibilityRole="header" numberOfLines={1}>
+            {sectionTitle}
+          </Text>
+          {applied ? (
+            <View style={styles.sectionEnd}>
+              <Text style={styles.resultCount}>
+                {results.length} {results.length === 1 ? "tour" : "tours"}
+              </Text>
+              <Pressable
+                onPress={clear}
+                accessibilityRole="button"
+                accessibilityLabel="Clear search results"
+                hitSlop={8}
+                testID="ExploreClearResults"
+              >
+                <Text style={styles.clearResults}>Clear</Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+      )}
     </View>
   );
 
@@ -101,14 +306,25 @@ export default function Explore({ tours, firstName, onTourPress }: ExploreProps)
     <FlatList
       // numColumns can't change on a mounted FlatList; remount when the grid reflows.
       key={columns}
-      data={tours}
+      // Phones swap the grid for the suggestion list while typing.
+      data={inlineSuggestions ? [] : results}
       keyExtractor={(tour) => tour.id}
       numColumns={columns}
       renderItem={({ item }) => (
         <SaveableTourCard tour={item} onPress={onTourPress} width={cardWidth} />
       )}
       ListHeaderComponent={header}
-      ListEmptyComponent={<Text style={styles.empty}>No featured tours right now.</Text>}
+      // Lifts the header (and the dropdown hanging off it) above the cards.
+      ListHeaderComponentStyle={styles.headerLayer}
+      ListEmptyComponent={
+        inlineSuggestions ? undefined : (
+          <Text style={styles.empty}>
+            {applied
+              ? "No tours match your search. Try a different place or agency."
+              : "No featured tours right now."}
+          </Text>
+        )
+      }
       columnWrapperStyle={columns > 1 ? { gap } : undefined}
       contentContainerStyle={[
         styles.content,
@@ -119,6 +335,9 @@ export default function Explore({ tours, firstName, onTourPress }: ExploreProps)
         },
       ]}
       style={styles.list}
+      // Taps on suggestions must land while the keyboard is up.
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       showsVerticalScrollIndicator={false}
       testID="ExploreTest"
     />

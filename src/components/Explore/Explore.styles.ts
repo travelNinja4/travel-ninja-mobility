@@ -18,6 +18,8 @@ export const MAX_COLUMNS = 4;
  * Wide enough that a typical laptop or desktop window has no empty margins.
  */
 export const GRID_MAX_WIDTH = 1600;
+/** Search field width on wide windows; the suggestions panel matches it. */
+const SEARCH_MAX_WIDTH = 760;
 
 /** Column count and the exact card width for a given window width. */
 export function getGridMetrics(windowWidth: number) {
@@ -64,9 +66,53 @@ export const styles = StyleSheet.create({
     ...textStyles.lead,
     color: tokens["color-text-secondary"],
   },
+  /** Above the grid cells, so the dropdown and scrim can overlap them. */
+  headerLayer: {
+    zIndex: 1,
+  },
+  search: {
+    zIndex: 2,
+  },
+  searchWide: {
+    width: "100%",
+    maxWidth: SEARCH_MAX_WIDTH,
+  },
+  // Web-only (dropdown variant): an invisible layer that closes the dropdown on
+  // any click outside it, without tinting the page. `fixed` pins it to the
+  // viewport without stretching the scroll height. RN's types omit "fixed",
+  // but react-native-web passes it through to CSS.
+  scrim: {
+    position: "fixed" as "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 1,
+    cursor: "auto",
+  },
+  sectionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: tokens["space-3"],
+  },
   sectionTitle: {
     ...textStyles.h3,
     color: tokens["color-text"],
+    flexShrink: 1,
+  },
+  sectionEnd: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: tokens["space-3"],
+  },
+  resultCount: {
+    ...textStyles.muted,
+    color: tokens["color-text-secondary"],
+  },
+  clearResults: {
+    ...textStyles.label,
+    color: tokens["color-brand"],
   },
   empty: {
     ...textStyles.body,
