@@ -114,6 +114,13 @@ export const styles = StyleSheet.create({
     ...textStyles.label,
     color: tokens["color-brand"],
   },
+  spinner: {
+    paddingVertical: tokens["space-6"],
+  },
+  failure: {
+    alignItems: "flex-start",
+    gap: tokens["space-3"],
+  },
   empty: {
     ...textStyles.body,
     color: tokens["color-text-secondary"],

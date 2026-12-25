@@ -3,15 +3,18 @@ import { useEffect } from "react";
 import { BackHandler } from "react-native";
 
 import BookingConfirmed from "@/components/BookingConfirmed";
-import { findMockTour } from "@/constants/mockTours";
 import { useBookingStore } from "@/store/booking";
+import { useTripsStore } from "@/store/trips";
 
 const backToExplore = () => router.dismissTo("/explore");
 
 export default function BookingConfirmedScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const tour = findMockTour(id);
   const confirmation = useBookingStore((s) => s.confirmation);
+  // The booking's own copy of the tour, so this screen survives the tour being withdrawn.
+  const booking = useTripsStore((s) =>
+    s.bookings.find((b) => b.reference === confirmation?.reference),
+  );
 
   // Android back leaves the finished flow for Explore rather than the tour page.
   useEffect(() => {
@@ -22,18 +25,18 @@ export default function BookingConfirmedScreen() {
     return () => subscription.remove();
   }, []);
 
-  if (!tour || !confirmation || confirmation.tourId !== tour.id) {
-    return <Redirect href={tour ? { pathname: "/tours/[id]", params: { id } } : "/explore"} />;
+  if (!confirmation || !booking?.tour || confirmation.tourId !== id) {
+    return <Redirect href={{ pathname: "/tours/[id]", params: { id } }} />;
   }
 
   return (
     <BookingConfirmed
       reference={confirmation.reference}
-      tourTitle={tour.title}
-      departureDate={tour.departureDate}
+      tourTitle={booking.tour.title}
+      departureDate={booking.departureDate}
       seats={confirmation.seats}
       amount={confirmation.amount}
-      agency={tour.agency}
+      agency={booking.tour.agency ?? "Tour agency"}
       // Trips underneath, so back from the trip lands on the list rather than the finished flow.
       onViewTrip={() => {
         router.dismissTo("/trips");

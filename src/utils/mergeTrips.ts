@@ -21,7 +21,7 @@ export const mergeTrips = (
   const trips: Trip[] = [];
   for (const booking of [...deviceBookings, ...otherBookings]) {
     if (seen.has(booking.reference)) continue;
-    const tour = findMockTour(booking.tourId);
+    const tour = booking.tour ?? findMockTour(booking.tourId);
     if (!tour) continue;
     seen.add(booking.reference);
     trips.push({ booking, tour });

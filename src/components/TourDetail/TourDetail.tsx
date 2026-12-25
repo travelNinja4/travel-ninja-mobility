@@ -32,11 +32,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import BookingPanel from "@/components/BookingPanel";
 import ItineraryList from "@/components/ItineraryList";
 import TourGallery, { type TourGalleryHandle } from "@/components/TourGallery";
-import type { Tour } from "@/constants/mockTours";
 import { layout } from "@/constants/navigation";
 import { tokens } from "@/constants/tokens";
 import { useFavoritesStore, useIsFavorite } from "@/store/favorites";
 import { formatDate } from "@/utils/formatDate";
+import { isBookable, type Tour } from "@/utils/toursApi";
 import { useWindowWidth } from "@/utils/useWindowWidth";
 
 import { getHeroHeight, LIST_ICON_SIZE, STAR_SIZE, styles } from "./TourDetail.styles";
@@ -73,8 +73,9 @@ function Fact({ label, value }: { label: string; value: string }) {
 function BulletList({ items, included }: { items: readonly string[]; included: boolean }) {
   return (
     <View style={styles.bullets}>
-      {items.map((item) => (
-        <View key={item} style={styles.bullet}>
+      {items.map((item, i) => (
+        // Index key: the agency can list the same thing twice, and the list never reorders.
+        <View key={i} style={styles.bullet}>
           <SymbolView
             name={
               included
@@ -91,6 +92,9 @@ function BulletList({ items, included }: { items: readonly string[]; included: b
     </View>
   );
 }
+
+/** Shown for a date the agency has not set. */
+const NO_DATE = "To be announced";
 
 async function shareTour(tour: Tour) {
   const url = Linking.createURL(`/tours/${tour.id}`);
@@ -113,8 +117,9 @@ export default function TourDetail({ tour, onBack, onSelectSeats }: TourDetailPr
   const isWide = width >= layout.wideMinWidth;
   const isTablet = width >= layout.tabletMinWidth;
   const days = `${tour.durationDays} ${tour.durationDays === 1 ? "day" : "days"}`;
-  const departure = formatDate(tour.departureDate);
-  const returning = formatDate(tour.returnDate);
+  const departure = tour.departureDate ? formatDate(tour.departureDate) : NO_DATE;
+  const returning = tour.returnDate ? formatDate(tour.returnDate) : NO_DATE;
+  const bookable = isBookable(tour);
 
   const showPhoto = (index: number) => {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
@@ -126,7 +131,8 @@ export default function TourDetail({ tour, onBack, onSelectSeats }: TourDetailPr
       variant={variant}
       price={tour.price}
       seatsLeft={tour.seatsLeft}
-      dates={`${departure} – ${returning}`}
+      dates={bookable ? `${departure} – ${returning}` : undefined}
+      unavailableLabel={bookable ? undefined : "Dates coming soon"}
       bottomInset={insets.bottom}
       onSelectSeats={() => onSelectSeats(tour)}
     />
@@ -157,7 +163,7 @@ export default function TourDetail({ tour, onBack, onSelectSeats }: TourDetailPr
           <View style={[styles.main, isWide && styles.mainWide]}>
             <View style={styles.summary}>
               <Text style={styles.meta}>
-                {tour.category} · {tour.destination}
+                {[tour.category, tour.destination].filter(Boolean).join(" · ")}
               </Text>
               <Text style={styles.title} accessibilityRole="header">
                 {tour.title}
@@ -171,7 +177,8 @@ export default function TourDetail({ tour, onBack, onSelectSeats }: TourDetailPr
                     accessible={false}
                   />
                   <Text style={styles.ratingText}>
-                    {tour.rating.toFixed(1)} ({tour.reviewCount} reviews)
+                    {tour.rating.toFixed(1)}
+                    {tour.reviewCount === undefined ? "" : ` (${tour.reviewCount} reviews)`}
                   </Text>
                 </View>
                 {tour.seatsLeft > 0 ? (
@@ -182,10 +189,21 @@ export default function TourDetail({ tour, onBack, onSelectSeats }: TourDetailPr
                   </View>
                 ) : null}
               </View>
-              <Text style={styles.hostedBy}>
-                Hosted by <Text style={styles.hostedByStrong}>{tour.agency}</Text> · Guide{" "}
-                <Text style={styles.hostedByStrong}>{tour.guideName}</Text>
-              </Text>
+              {tour.agency || tour.guideName ? (
+                <Text style={styles.hostedBy}>
+                  {tour.agency ? (
+                    <>
+                      Hosted by <Text style={styles.hostedByStrong}>{tour.agency}</Text>
+                    </>
+                  ) : null}
+                  {tour.agency && tour.guideName ? " · " : null}
+                  {tour.guideName ? (
+                    <>
+                      Guide <Text style={styles.hostedByStrong}>{tour.guideName}</Text>
+                    </>
+                  ) : null}
+                </Text>
+              ) : null}
             </View>
 
             <View style={styles.facts}>
@@ -203,9 +221,11 @@ export default function TourDetail({ tour, onBack, onSelectSeats }: TourDetailPr
               </View>
             </View>
 
-            <Section title="About">
-              <Text style={styles.paragraph}>{tour.description}</Text>
-            </Section>
+            {tour.description ? (
+              <Section title="About">
+                <Text style={styles.paragraph}>{tour.description}</Text>
+              </Section>
+            ) : null}
 
             {tour.gallery.length > 1 ? (
               <Section title="Photo gallery">
@@ -225,26 +245,36 @@ export default function TourDetail({ tour, onBack, onSelectSeats }: TourDetailPr
               </Section>
             ) : null}
 
-            <Section title="Itinerary">
-              <ItineraryList days={tour.itinerary} />
-            </Section>
+            {tour.itinerary.length > 0 ? (
+              <Section title="Itinerary">
+                <ItineraryList days={tour.itinerary} />
+              </Section>
+            ) : null}
 
-            <View style={[styles.policyColumns, isTablet && styles.policyColumnsRow]}>
-              <View style={styles.policyColumn}>
-                <Section title="What's included">
-                  <BulletList items={tour.inclusions} included />
-                </Section>
+            {tour.inclusions.length + tour.exclusions.length > 0 ? (
+              <View style={[styles.policyColumns, isTablet && styles.policyColumnsRow]}>
+                {tour.inclusions.length > 0 ? (
+                  <View style={styles.policyColumn}>
+                    <Section title="What's included">
+                      <BulletList items={tour.inclusions} included />
+                    </Section>
+                  </View>
+                ) : null}
+                {tour.exclusions.length > 0 ? (
+                  <View style={styles.policyColumn}>
+                    <Section title="Not included">
+                      <BulletList items={tour.exclusions} included={false} />
+                    </Section>
+                  </View>
+                ) : null}
               </View>
-              <View style={styles.policyColumn}>
-                <Section title="Not included">
-                  <BulletList items={tour.exclusions} included={false} />
-                </Section>
-              </View>
-            </View>
+            ) : null}
 
-            <Section title="Cancellation policy">
-              <Text style={styles.paragraph}>{tour.cancellationPolicy}</Text>
-            </Section>
+            {tour.cancellationPolicy ? (
+              <Section title="Cancellation policy">
+                <Text style={styles.paragraph}>{tour.cancellationPolicy}</Text>
+              </Section>
+            ) : null}
           </View>
 
           {isWide ? <View style={styles.aside}>{booking("card")}</View> : null}

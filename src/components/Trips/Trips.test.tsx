@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { mockBookings } from "@/constants/mockBookings";
-import { findMockTour, type Tour } from "@/constants/mockTours";
+import { findMockTour, type MockTour } from "@/constants/mockTours";
 import { useWindowWidth } from "@/utils/useWindowWidth";
 
 import Trips from "./Trips";
@@ -19,7 +19,7 @@ const render = (ui: ReactElement) =>
 
 const trips = mockBookings.map((booking) => ({
   booking,
-  tour: findMockTour(booking.tourId) as Tour,
+  tour: findMockTour(booking.tourId) as MockTour,
 }));
 const TODAY = "2026-12-10";
 

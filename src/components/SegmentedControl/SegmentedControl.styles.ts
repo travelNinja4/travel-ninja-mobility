@@ -8,7 +8,7 @@ import { StyleSheet } from "react-native";
 
 import { FIELD_HEIGHT } from "@/components/TextField/TextField.styles";
 import { tokens } from "@/constants/tokens";
-import { fontFamily, fontSize } from "@/constants/typography";
+import { fontFamily, fontSize, textStyles } from "@/constants/typography";
 
 const TRACK_PADDING = 4;
 
@@ -30,6 +30,14 @@ export const styles = StyleSheet.create({
     borderRadius: tokens["radius-md"],
     borderCurve: "continuous",
     backgroundColor: tokens["color-surface-muted"],
+  },
+  // A ring rather than a border, so showing an error doesn't shift the options.
+  trackError: {
+    boxShadow: `0 0 0 1px ${tokens["color-danger"]}`,
+  },
+  error: {
+    ...textStyles.muted,
+    color: tokens["color-danger"],
   },
   option: {
     flex: 1,

@@ -17,9 +17,9 @@ import { SymbolView } from "expo-symbols";
 import { Pressable, type StyleProp, Text, View, type ViewStyle } from "react-native";
 
 import HeartIcon from "@/components/HeartIcon";
-import type { Tour } from "@/constants/mockTours";
 import { tokens } from "@/constants/tokens";
 import { formatInr } from "@/utils/formatInr";
+import type { TourSummary } from "@/utils/toursApi";
 
 import { SAVE_ICON_SIZE, STAR_SIZE, styles } from "./TourCard.styles";
 
@@ -27,12 +27,12 @@ import { SAVE_ICON_SIZE, STAR_SIZE, styles } from "./TourCard.styles";
  * Define the props available for the TourCard component.
  */
 interface TourCardProps {
-  tour: Tour;
+  tour: TourSummary;
   /** Omit to render a non-interactive card. */
-  onPress?: (tour: Tour) => void;
+  onPress?: (tour: TourSummary) => void;
   isSaved?: boolean;
   /** Shows a heart over the photo. Omit to hide it. */
-  onToggleSave?: (tour: Tour) => void;
+  onToggleSave?: (tour: TourSummary) => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
@@ -54,7 +54,7 @@ export default function TourCard({
       disabled={!onPress}
       accessibilityRole={onPress ? "button" : undefined}
       // One concise announcement instead of seven separate text nodes.
-      accessibilityLabel={`${tour.title}, ${tour.destination}, ${days}, by ${tour.agency}, ${price} per person, rated ${tour.rating}`}
+      accessibilityLabel={`${tour.title}, ${tour.destination}, ${days}, ${tour.agency ? `by ${tour.agency}, ` : ""}${price} per person, rated ${tour.rating}`}
       accessibilityHint={onPress ? "Opens the tour details" : undefined}
       testID={testID}
       style={({ pressed }) => [styles.card, pressed && styles.pressed, style]}
@@ -69,9 +69,11 @@ export default function TourCard({
           recyclingKey={tour.id}
           accessible={false}
         />
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{tour.category}</Text>
-        </View>
+        {tour.category ? (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{tour.category}</Text>
+          </View>
+        ) : null}
         {onToggleSave ? (
           <Pressable
             onPress={() => onToggleSave(tour)}

@@ -57,6 +57,41 @@ describe("TourDetail", () => {
 
   /**
    * @test
+   * What the agency left empty is left out, and a tour without dates can't be booked.
+   */
+  it("copes with missing details", async () => {
+    mockWindow(390);
+    await render(
+      <TourDetail
+        {...baseProps}
+        tour={{
+          ...tour,
+          category: null,
+          agency: null,
+          guideName: null,
+          description: null,
+          cancellationPolicy: null,
+          reviewCount: undefined,
+          departureDate: null,
+          returnDate: null,
+          gallery: [],
+          itinerary: [],
+          inclusions: [],
+          exclusions: [],
+        }}
+      />,
+    );
+    expect(screen.getByText("Coorg, Karnataka")).toBeOnTheScreen();
+    expect(screen.getAllByText("To be announced")).toHaveLength(2);
+    expect(screen.queryByText(/null|undefined|Hosted by|Guide/)).not.toBeOnTheScreen();
+    for (const name of ["About", "Itinerary", "What's included", "Cancellation policy"]) {
+      expect(screen.queryByRole("header", { name })).not.toBeOnTheScreen();
+    }
+    expect(screen.getByRole("button", { name: "Dates coming soon" })).toBeDisabled();
+  });
+
+  /**
+   * @test
    * Phone: bottom bar CTA, passing the tour to the handler.
    */
   it("books from the bottom bar on phones", async () => {

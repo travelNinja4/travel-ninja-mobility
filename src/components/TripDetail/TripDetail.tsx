@@ -211,7 +211,7 @@ export default function TripDetail({
               <StatusBadge label={status.label} tone={status.tone} testID={`${testID}-status`} />
             </View>
             <Text style={styles.muted} selectable>
-              {booking.reference} · {tour.agency}
+              {[booking.reference, tour.agency].filter(Boolean).join(" · ")}
             </Text>
           </View>
         </View>
@@ -231,7 +231,7 @@ export default function TripDetail({
           </Notice>
         ) : booking.status === "pending" ? (
           <Notice tone="warning" icon={{ ios: "clock", android: "schedule", web: "schedule" }}>
-            {`Waiting for ${tour.agency} to confirm your seats. We'll notify you when they do.`}
+            {`Waiting for ${tour.agency ?? "the agency"} to confirm your seats. We'll notify you when they do.`}
           </Notice>
         ) : null}
 
@@ -277,7 +277,9 @@ export default function TripDetail({
                   onPress={() => onRequestCancellation(trip)}
                   testID={`${testID}-cancel`}
                 />
-                <Text style={styles.policy}>{tour.cancellationPolicy}</Text>
+                {tour.cancellationPolicy ? (
+                  <Text style={styles.policy}>{tour.cancellationPolicy}</Text>
+                ) : null}
               </>
             ) : null}
           </View>

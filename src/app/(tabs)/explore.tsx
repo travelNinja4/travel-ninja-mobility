@@ -1,17 +1,21 @@
 import { router } from "expo-router";
 
 import Explore from "@/components/Explore";
-import { mockTours } from "@/constants/mockTours";
-
-// TODO: replace mocks with the signed-in user and the featured-tours API.
-const MOCK_FIRST_NAME = "Sneha";
+import { useSessionStore } from "@/store/session";
+import { useToursStore } from "@/store/tours";
 
 export default function ExploreScreen() {
+  // Login already returns the name, so the greeting needs no profile request.
+  const firstName = useSessionStore((state) => state.user?.fullName.trim().split(/\s+/)[0]);
+  const preload = useToursStore((state) => state.preload);
+
   return (
     <Explore
-      tours={mockTours}
-      firstName={MOCK_FIRST_NAME}
-      onTourPress={(tour) => router.push({ pathname: "/tours/[id]", params: { id: tour.id } })}
+      firstName={firstName}
+      onTourPress={(tour) => {
+        preload(tour);
+        router.push({ pathname: "/tours/[id]", params: { id: tour.id } });
+      }}
     />
   );
 }

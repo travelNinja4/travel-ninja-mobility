@@ -1,12 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { mockBookings } from "@/constants/mockBookings";
-import { findMockTour, type Tour } from "@/constants/mockTours";
+import { findMockTour, type MockTour } from "@/constants/mockTours";
 
 import TripCard from "./TripCard";
 
 const booking = mockBookings[0]; // Alleppey, confirmed, 22 Jan 2027, 2 seats, ₹37,800
-const trip = { booking, tour: findMockTour(booking.tourId) as Tour };
+const trip = { booking, tour: findMockTour(booking.tourId) as MockTour };
 
 describe("TripCard", () => {
   const onPress = jest.fn();

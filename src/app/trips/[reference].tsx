@@ -34,7 +34,9 @@ export default function TripDetailScreen() {
     async (t: Trip) => {
       const confirmed = await confirmAction({
         title: "Cancel this booking?",
-        message: `${t.tour.title} · ${t.booking.reference}\n\n${t.tour.cancellationPolicy}`,
+        message: [`${t.tour.title} · ${t.booking.reference}`, t.tour.cancellationPolicy]
+          .filter(Boolean)
+          .join("\n\n"),
         confirmLabel: "Cancel booking",
         cancelLabel: "Keep booking",
         destructive: true,

@@ -58,8 +58,9 @@ interface TourGalleryProps {
   topInset?: number;
   isSaved?: boolean;
   onBack: () => void;
-  onToggleSave: () => void;
-  onShare: () => void;
+  /** Omit either to hide its button. */
+  onToggleSave?: () => void;
+  onShare?: () => void;
   ref?: Ref<TourGalleryHandle>;
 }
 
@@ -168,23 +169,27 @@ export default function TourGallery({
           onPress={onBack}
         />
         <View style={styles.topBarEnd}>
-          <OverlayButton
-            icon={
-              <HeartIcon
-                filled={isSaved}
-                size={OVERLAY_ICON_SIZE}
-                color={isSaved ? tokens["color-danger"] : tokens["color-text"]}
-              />
-            }
-            label={isSaved ? "Remove from saved" : "Save tour"}
-            onPress={onToggleSave}
-            selected={isSaved}
-          />
-          <OverlayButton
-            icon={{ ios: "square.and.arrow.up", android: "share", web: "share" }}
-            label="Share tour"
-            onPress={onShare}
-          />
+          {onToggleSave ? (
+            <OverlayButton
+              icon={
+                <HeartIcon
+                  filled={isSaved}
+                  size={OVERLAY_ICON_SIZE}
+                  color={isSaved ? tokens["color-danger"] : tokens["color-text"]}
+                />
+              }
+              label={isSaved ? "Remove from saved" : "Save tour"}
+              onPress={onToggleSave}
+              selected={isSaved}
+            />
+          ) : null}
+          {onShare ? (
+            <OverlayButton
+              icon={{ ios: "square.and.arrow.up", android: "share", web: "share" }}
+              label="Share tour"
+              onPress={onShare}
+            />
+          ) : null}
         </View>
       </View>
 

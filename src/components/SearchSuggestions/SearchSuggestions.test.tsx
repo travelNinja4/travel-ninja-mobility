@@ -11,7 +11,6 @@ describe("SearchSuggestions", () => {
     query: "goa",
     destinations: [{ name: "North Goa, Goa", tourCount: 1 }],
     tours: [goaTour],
-    totalTours: 1,
     onSelectDestination: jest.fn(),
     onSelectTour: jest.fn(),
     onSeeAll: jest.fn(),
@@ -52,12 +51,11 @@ describe("SearchSuggestions", () => {
 
   /**
    * @test
-   * Keyboard hints are for the desktop dropdown only; the count shows when results were cut.
+   * Keyboard hints are for the desktop dropdown only.
    */
-  it("adapts the footer to the variant and result count", async () => {
-    await render(<SearchSuggestions {...baseProps} variant="inline" totalTours={3} />);
+  it("adapts the footer to the variant", async () => {
+    await render(<SearchSuggestions {...baseProps} variant="inline" />);
     expect(screen.queryByText(/Esc to close/)).not.toBeOnTheScreen();
-    expect(screen.getByText("See all 3 results for “goa” →")).toBeOnTheScreen();
 
     await screen.rerender(<SearchSuggestions {...baseProps} variant="dropdown" />);
     expect(screen.getByText(/Esc to close/)).toBeOnTheScreen();
@@ -77,10 +75,21 @@ describe("SearchSuggestions", () => {
    * No matches gives guidance instead of an empty panel.
    */
   it("shows an empty state", async () => {
-    await render(
-      <SearchSuggestions {...baseProps} query="zzz" destinations={[]} tours={[]} totalTours={0} />,
-    );
+    await render(<SearchSuggestions {...baseProps} query="zzz" destinations={[]} tours={[]} />);
     expect(screen.getByText("No matches for “zzz”")).toBeOnTheScreen();
     expect(screen.queryByText(/See all/)).not.toBeOnTheScreen();
+  });
+
+  /**
+   * @test
+   * Waiting and failing never read as "no matches".
+   */
+  it("tells loading and errors apart from no matches", async () => {
+    const empty = { ...baseProps, destinations: [], tours: [] };
+    await render(<SearchSuggestions {...empty} status="loading" />);
+    expect(screen.getByText("Searching…")).toBeOnTheScreen();
+    await screen.rerender(<SearchSuggestions {...empty} status="error" />);
+    expect(screen.getByText("Couldn't load suggestions")).toBeOnTheScreen();
+    expect(screen.queryByText(/No matches/)).not.toBeOnTheScreen();
   });
 });

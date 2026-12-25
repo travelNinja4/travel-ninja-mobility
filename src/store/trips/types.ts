@@ -1,6 +1,10 @@
 import type { Guest, LeadTraveler, PaymentMethod } from "@/store/booking";
+import type { Tour } from "@/utils/toursApi";
 
 export type BookingStatus = "confirmed" | "pending" | "completed" | "cancelled";
+
+/** The parts of a tour a trip shows. */
+export type BookedTour = Pick<Tour, "id" | "title" | "image" | "agency" | "cancellationPolicy">;
 
 /** A seat booking on one departure of a tour. */
 export interface Booking {
@@ -18,6 +22,8 @@ export interface Booking {
   bookedAt: number;
 
   // Optional: bookings saved before these fields existed don't have them.
+  /** Copied because the API stops returning a tour once it departs. */
+  tour?: BookedTour;
   lead?: LeadTraveler;
   /** Everyone after the lead traveler, one per extra seat. */
   guests?: Guest[];

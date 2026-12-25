@@ -45,6 +45,11 @@ export const styles = StyleSheet.create({
     ...textStyles.lead,
     color: tokens["color-text-secondary"],
   },
+  error: {
+    ...textStyles.muted,
+    color: tokens["color-danger"],
+    textAlign: "center",
+  },
   googleIcon: {
     width: GOOGLE_ICON_SIZE,
     height: GOOGLE_ICON_SIZE,

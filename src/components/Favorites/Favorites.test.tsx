@@ -56,6 +56,22 @@ describe("Favorites", () => {
 
   /**
    * @test
+   * Saved tours that are loading or failed never read as "nothing saved".
+   */
+  it("shows loading and errors instead of the empty state", async () => {
+    const onRetry = jest.fn();
+    await render(<Favorites {...baseProps} tours={[]} loading />);
+    expect(screen.getByLabelText("Loading saved tours")).toBeOnTheScreen();
+    expect(screen.queryByTestId("FavoritesEmpty")).not.toBeOnTheScreen();
+
+    await render(<Favorites {...baseProps} tours={saved} error="Offline" onRetry={onRetry} />);
+    expect(screen.getByText("Offline")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * @test
    * With nothing saved, an empty state points back to Explore.
    */
   it("shows the empty state", async () => {

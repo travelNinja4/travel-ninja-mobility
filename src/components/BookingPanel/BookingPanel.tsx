@@ -28,6 +28,8 @@ interface BookingPanelProps {
   price: number;
   seatsLeft: number;
   onSelectSeats: () => void;
+  /** Why the tour can't be booked yet, shown on the disabled button. */
+  unavailableLabel?: string;
   variant?: BookingPanelVariant;
   /** Card only: dates line, e.g. "15 Jan – 17 Jan 2027". */
   dates?: string;
@@ -40,6 +42,7 @@ export default function BookingPanel({
   price,
   seatsLeft,
   onSelectSeats,
+  unavailableLabel,
   variant = "bar",
   dates,
   bottomInset = 0,
@@ -48,9 +51,9 @@ export default function BookingPanel({
   const soldOut = seatsLeft <= 0;
   const button = (
     <Button
-      label={soldOut ? "Sold out" : "Select seats"}
+      label={soldOut ? "Sold out" : (unavailableLabel ?? "Select seats")}
       onPress={onSelectSeats}
-      disabled={soldOut}
+      disabled={soldOut || !!unavailableLabel}
       testID={`${testID}-button`}
     />
   );

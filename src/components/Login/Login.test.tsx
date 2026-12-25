@@ -15,8 +15,14 @@ const render = (ui: ReactElement) =>
 describe("Login", () => {
   /** Base props for Login **/
   const baseProps = {
-    onContinueWithPhone: jest.fn(),
-    onContinueWithGoogle: jest.fn(),
+    onSendOtp: jest.fn(() => Promise.resolve()),
+    onVerifyOtp: jest.fn(() => Promise.resolve()),
+    onContinueWithGoogle: jest.fn<void | Promise<void>, []>(),
+  };
+
+  const sendCodeTo = async (digits: string) => {
+    await fireEvent.changeText(screen.getByLabelText("Mobile number, +91"), digits);
+    await fireEvent.press(screen.getByRole("button", { name: "Continue" }));
   };
 
   beforeEach(() => {
@@ -62,13 +68,44 @@ describe("Login", () => {
 
   /**
    * @test
-   * Submitting passes the number in E.164 form.
+   * Continue sends a code for the national number and opens the code modal.
    */
-  it("submits the number in E.164 form", async () => {
+  it("sends a code and opens the code modal", async () => {
     await render(<Login {...baseProps} />);
-    await fireEvent.changeText(screen.getByLabelText("Mobile number, +91"), "9876543210");
-    await fireEvent.press(screen.getByRole("button", { name: "Continue" }));
-    expect(baseProps.onContinueWithPhone).toHaveBeenCalledWith("+919876543210");
+    expect(screen.queryByText("Enter verification code")).not.toBeOnTheScreen();
+
+    await sendCodeTo("9876543210");
+    expect(baseProps.onSendOtp).toHaveBeenCalledWith("9876543210");
+    expect(screen.getByText("Enter verification code")).toBeOnTheScreen();
+    expect(screen.getByText("+91 98765 43210")).toBeOnTheScreen();
+  });
+
+  /**
+   * @test
+   * A failed send shows the API's message under the number and keeps the modal closed.
+   */
+  it("shows a send error under the number", async () => {
+    baseProps.onSendOtp.mockRejectedValueOnce(new Error("We couldn't find an account."));
+    await render(<Login {...baseProps} />);
+    await sendCodeTo("9876543210");
+
+    expect(screen.getByText("We couldn't find an account.")).toBeOnTheScreen();
+    expect(screen.queryByText("Enter verification code")).not.toBeOnTheScreen();
+
+    // Editing the number clears the stale error.
+    await fireEvent.changeText(screen.getByLabelText("Mobile number, +91"), "987654321");
+    expect(screen.queryByText("We couldn't find an account.")).not.toBeOnTheScreen();
+  });
+
+  /**
+   * @test
+   * A full code verifies against the number it was sent to.
+   */
+  it("verifies the entered code for that number", async () => {
+    await render(<Login {...baseProps} />);
+    await sendCodeTo("9876543210");
+    await fireEvent.changeText(screen.getByLabelText("Verification code, 6 digits"), "000000");
+    expect(baseProps.onVerifyOtp).toHaveBeenCalledWith("9876543210", "000000");
   });
 
   /**
@@ -90,5 +127,16 @@ describe("Login", () => {
 
     await act(async () => finish());
     expect(screen.queryByTestId("LoginGoogle-spinner")).not.toBeOnTheScreen();
+  });
+
+  /**
+   * @test
+   * A failed Google sign-in shows its message.
+   */
+  it("shows a Google sign-in error", async () => {
+    baseProps.onContinueWithGoogle.mockRejectedValueOnce(new Error("Not available yet"));
+    await render(<Login {...baseProps} />);
+    await fireEvent.press(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(screen.getByText("Not available yet")).toBeOnTheScreen();
   });
 });

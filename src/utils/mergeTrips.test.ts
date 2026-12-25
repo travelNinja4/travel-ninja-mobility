@@ -22,6 +22,11 @@ describe("mergeTrips", () => {
     expect(mergeTrips([{ ...first, tourId: "gone" }], [])).toEqual([]);
   });
 
+  it("uses the booking's own copy of the tour", () => {
+    const tour = { id: "12", title: "Goa", image: null, agency: null, cancellationPolicy: null };
+    expect(mergeTrips([{ ...first, tourId: "12", tour }], [])[0].tour).toBe(tour);
+  });
+
   it("falls back to the mock bookings", () => {
     expect(mergeTrips([])).toHaveLength(mockBookings.length);
   });

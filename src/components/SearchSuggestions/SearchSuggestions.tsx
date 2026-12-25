@@ -18,7 +18,7 @@
  *   query={query}
  *   destinations={result.destinations}
  *   tours={result.tours}
- *   totalTours={result.totalTours}
+ *   status={result.status}
  *   activeIndex={activeIndex}
  *   onSelectDestination={(name) => showDestination(name)}
  *   onSelectTour={(tour) => router.push(`/tours/${tour.id}`)}
@@ -31,10 +31,11 @@ import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
 import { Pressable, type StyleProp, Text, View, type ViewStyle } from "react-native";
 
-import type { Tour } from "@/constants/mockTours";
 import { tokens } from "@/constants/tokens";
 import { formatInr } from "@/utils/formatInr";
+import type { TourSummary } from "@/utils/toursApi";
 import { type DestinationSuggestion, highlightMatches } from "@/utils/tourSearch";
+import type { SuggestionStatus } from "@/utils/useTourSuggestions";
 
 import { DESTINATION_ICON_SIZE, STAR_SIZE, styles } from "./SearchSuggestions.styles";
 
@@ -47,15 +48,15 @@ interface SearchSuggestionsProps {
   /** What was typed; used to bold the matching words. */
   query: string;
   destinations: readonly DestinationSuggestion[];
-  tours: readonly Tour[];
-  /** All matching tours, which may be more than `tours` shows. */
-  totalTours: number;
+  tours: readonly TourSummary[];
+  /** While loading, any results given are for a shorter or longer version of the query. */
+  status?: SuggestionStatus;
   /** Keyboard-highlighted row, counting destinations then tours. -1 for none. */
   activeIndex?: number;
   /** Mouse hover moves the highlight too, so keyboard and pointer never disagree. */
   onActiveIndexChange?: (index: number) => void;
   onSelectDestination: (name: string) => void;
-  onSelectTour: (tour: Tour) => void;
+  onSelectTour: (tour: TourSummary) => void;
   onSeeAll: () => void;
   variant?: SearchSuggestionsVariant;
   style?: StyleProp<ViewStyle>;
@@ -84,7 +85,7 @@ export default function SearchSuggestions({
   query,
   destinations,
   tours,
-  totalTours,
+  status = "ready",
   activeIndex = -1,
   onActiveIndexChange,
   onSelectDestination,
@@ -114,8 +115,20 @@ export default function SearchSuggestions({
     >
       {isEmpty ? (
         <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>No matches for “{trimmed}”</Text>
-          <Text style={styles.emptyHint}>Try a city, state, agency or kind of trip.</Text>
+          <Text style={styles.emptyTitle}>
+            {status === "loading"
+              ? "Searching…"
+              : status === "error"
+                ? "Couldn't load suggestions"
+                : `No matches for “${trimmed}”`}
+          </Text>
+          {status === "loading" ? null : (
+            <Text style={styles.emptyHint}>
+              {status === "error"
+                ? "Check your connection, or submit the search to try again."
+                : "Try a city, state, agency or kind of trip."}
+            </Text>
+          )}
         </View>
       ) : null}
 
@@ -184,7 +197,7 @@ export default function SearchSuggestions({
                 <View style={styles.rowText}>
                   <Highlighted text={tour.title} query={query} style={styles.rowTitle} />
                   <Text style={styles.rowMeta} numberOfLines={1}>
-                    {tour.destination} · {days} · {tour.agency}
+                    {[tour.destination, days, tour.agency].filter(Boolean).join(" · ")}
                   </Text>
                 </View>
                 <View style={styles.rowEnd}>
@@ -197,7 +210,7 @@ export default function SearchSuggestions({
                       accessible={false}
                     />
                     <Text style={styles.rowMeta}>
-                      {tour.rating.toFixed(1)} · {tour.category}
+                      {[tour.rating.toFixed(1), tour.category].filter(Boolean).join(" · ")}
                     </Text>
                   </View>
                 </View>
@@ -216,11 +229,7 @@ export default function SearchSuggestions({
             style={({ pressed }) => pressed && styles.pressed}
             testID={`${testID}-see-all`}
           >
-            <Text style={styles.seeAll}>
-              {totalTours > tours.length
-                ? `See all ${totalTours} results for “${trimmed}” →`
-                : `See all results for “${trimmed}” →`}
-            </Text>
+            <Text style={styles.seeAll}>See all results for “{trimmed}” →</Text>
           </Pressable>
           {isDropdown ? (
             <Text style={styles.hints} accessible={false}>

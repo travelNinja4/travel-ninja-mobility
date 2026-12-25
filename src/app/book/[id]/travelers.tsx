@@ -1,12 +1,16 @@
 import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { useEffect } from "react";
 
 import TravelerDetails from "@/components/TravelerDetails";
-import { findMockTour } from "@/constants/mockTours";
+import { phoneCountry } from "@/constants/phoneCountry";
 import { useBookingStore } from "@/store/booking";
+import { useProfileStore } from "@/store/profile";
+import { fromApiPhoneNumber } from "@/utils/phoneNumber";
+import { useTour } from "@/utils/useTour";
 
 export default function TravelerDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const tour = findMockTour(id);
+  const { tour } = useTour(id);
 
   const tourId = useBookingStore((s) => s.tourId);
   const seats = useBookingStore((s) => s.seats);
@@ -17,10 +21,21 @@ export default function TravelerDetailsScreen() {
   const updateGuest = useBookingStore((s) => s.updateGuest);
   const setSpecialRequests = useBookingStore((s) => s.setSpecialRequests);
 
-  if (!tour) return <Redirect href="/explore" />;
-  // Deep link or web refresh mid-flow: the draft is gone, so start from seats.
-  if (tourId !== tour.id) {
-    return <Redirect href={{ pathname: "/book/[id]", params: { id: tour.id } }} />;
+  // The account holder usually travels. Only blanks are filled, so nothing typed is lost.
+  const profile = useProfileStore((s) => s.profile);
+  useEffect(() => {
+    if (!profile || !tourId) return;
+    const { lead: current } = useBookingStore.getState();
+    updateLead({
+      name: current.name || profile.fullName,
+      email: current.email || profile.email,
+      phone: current.phone || fromApiPhoneNumber(profile.phoneNumber, phoneCountry),
+    });
+  }, [profile, tourId, updateLead]);
+
+  // Deep link or web refresh mid-flow: the draft is gone, so start from seats, which loads the tour.
+  if (!tour || tourId !== tour.id) {
+    return <Redirect href={{ pathname: "/book/[id]", params: { id } }} />;
   }
 
   return (

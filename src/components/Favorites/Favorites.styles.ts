@@ -33,6 +33,11 @@ export const styles = StyleSheet.create({
     color: tokens["color-text-secondary"],
   },
 
+  status: {
+    alignItems: "center",
+    gap: tokens["space-3"],
+    paddingVertical: tokens["space-6"],
+  },
   empty: {
     flex: 1,
     alignItems: "center",
