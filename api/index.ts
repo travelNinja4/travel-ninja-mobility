@@ -9,8 +9,10 @@
 // CommonJS, as in Expo's guide: Vercel runs this file directly in Node.
 /* eslint-disable @typescript-eslint/no-require-imports */
 
-// Provided by Node; this project doesn't load Node's types.
-declare let __dirname: string;
+// Provided by Node; this project doesn't load Node's types. `var` because `let` would
+// clash with Node's own declaration wherever those types are loaded.
+// eslint-disable-next-line no-var
+declare var __dirname: string;
 
 const { createRequestHandler } = require("expo-server/adapter/vercel");
 
