@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { otp } from "@/constants/otp";
+import { ApiError } from "@/utils/apiClient";
 
 import OtpModal from "./OtpModal";
 
@@ -101,6 +102,46 @@ describe("OtpModal", () => {
     expect(baseProps.onResend).toHaveBeenCalledTimes(1);
     expect(screen.getByText("A new code is on its way.")).toBeOnTheScreen();
     expect(screen.getByText(`Resend in ${otp.resendCooldownSeconds}s`)).toBeOnTheScreen();
+  });
+
+  /**
+   * @test
+   * The last allowed wrong try locks the code until a new one is sent.
+   */
+  it("locks the code after too many wrong tries, until resend", async () => {
+    jest.useFakeTimers();
+    await render(<OtpModal {...baseProps} />);
+    const enter = (code: string) => fireEvent.changeText(screen.getByLabelText(CODE_LABEL), code);
+    for (let i = 0; i < otp.maxAttempts; i += 1) {
+      expect(screen.getByLabelText(CODE_LABEL)).toHaveProp("editable", true);
+      baseProps.onVerify.mockRejectedValueOnce(new ApiError("Wrong code", 401, "INVALID_OTP"));
+      await enter("111111");
+    }
+    expect(screen.getByText(/Tap Resend code to get a new one/)).toBeOnTheScreen();
+    expect(screen.getByLabelText(CODE_LABEL)).toHaveProp("editable", false);
+
+    await act(async () => {
+      jest.advanceTimersByTime(otp.resendCooldownSeconds * 1000);
+    });
+    await fireEvent.press(screen.getByRole("button", { name: "Resend code" }));
+    await enter("123456");
+    expect(baseProps.onVerify).toHaveBeenLastCalledWith("123456");
+  });
+
+  /**
+   * @test
+   * When the API blocks further tries, neither verifying nor resending is offered.
+   */
+  it("stops verifying when the API reports too many attempts", async () => {
+    baseProps.onVerify.mockRejectedValueOnce(
+      new ApiError("Try again later", 429, "TOO_MANY_OTP_ATTEMPTS"),
+    );
+    await render(<OtpModal {...baseProps} />);
+    await fireEvent.changeText(screen.getByLabelText(CODE_LABEL), "111111");
+    expect(screen.getByText("Try again later")).toBeOnTheScreen();
+    expect(screen.getByLabelText(CODE_LABEL)).toHaveProp("editable", false);
+    expect(screen.getByRole("button", { name: "Verify" })).toBeDisabled();
+    expect(screen.queryByText("Didn't get it?")).not.toBeOnTheScreen();
   });
 
   /**

@@ -2,6 +2,8 @@ import { act, fireEvent, render as rtlRender, screen } from "@testing-library/re
 import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { ApiError } from "@/utils/apiClient";
+
 import Login from "./Login";
 
 // Login reads safe-area insets; give the provider fixed metrics so it renders synchronously.
@@ -95,6 +97,20 @@ describe("Login", () => {
     // Editing the number clears the stale error.
     await fireEvent.changeText(screen.getByLabelText("Mobile number, +91"), "987654321");
     expect(screen.queryByText("We couldn't find an account.")).not.toBeOnTheScreen();
+  });
+
+  /**
+   * @test
+   * A number still on its resend cooldown already has a code, so the modal opens for it.
+   */
+  it("opens the code modal when a code was just sent", async () => {
+    baseProps.onSendOtp.mockRejectedValueOnce(
+      new ApiError("Please wait", 429, "OTP_RESEND_COOLDOWN", 42),
+    );
+    await render(<Login {...baseProps} />);
+    await sendCodeTo("9876543210");
+    expect(screen.getByText("Enter verification code")).toBeOnTheScreen();
+    expect(screen.getByText("Resend in 42s")).toBeOnTheScreen();
   });
 
   /**

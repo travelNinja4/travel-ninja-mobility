@@ -41,6 +41,7 @@ import Button from "@/components/Button";
 import OtpInput from "@/components/OtpInput";
 import { otp } from "@/constants/otp";
 import { tokens } from "@/constants/tokens";
+import { ApiError } from "@/utils/apiClient";
 import { errorMessage } from "@/utils/errorMessage";
 import { useWindowWidth } from "@/utils/useWindowWidth";
 
@@ -59,6 +60,8 @@ interface OtpModalProps {
   visible: boolean;
   /** The number the code went to, formatted for reading, e.g. "+91 98765 43210". */
   phoneLabel: string;
+  /** Seconds until "Resend code" unlocks after opening. Defaults to the full cooldown. */
+  resendIn?: number;
   /** Resolve to finish sign-in; reject with a user-facing message to show it and let them retry. */
   onVerify: (code: string) => Promise<void>;
   /** Sends a fresh code. Reject with a user-facing message on failure. */
@@ -91,6 +94,7 @@ export default function OtpModal({
 
 function OtpModalContent({
   phoneLabel,
+  resendIn = otp.resendCooldownSeconds,
   onVerify,
   onResend,
   onClose,
@@ -104,10 +108,13 @@ function OtpModalContent({
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [pending, setPending] = useState<"verify" | "resend" | null>(null);
+  /** Why no code can be verified: this one is used up (resend fixes it), or the API blocked us. */
+  const [locked, setLocked] = useState<"code" | "blocked" | null>(null);
+  const wrongTries = useRef(0);
 
   // A deadline rather than a decrementing counter, so time spent in the
   // background (when JS timers pause) still counts toward the cooldown.
-  const [resendAt, setResendAt] = useState(() => Date.now() + otp.resendCooldownSeconds * 1000);
+  const [resendAt, setResendAt] = useState(() => Date.now() + resendIn * 1000);
   const [now, setNow] = useState(() => Date.now());
   const secondsLeft = Math.max(0, Math.ceil((resendAt - now) / 1000));
   const counting = secondsLeft > 0;
@@ -118,6 +125,17 @@ function OtpModalContent({
     return () => clearInterval(id);
   }, [counting]);
 
+  // A locked field can't take focus, so give it back once a new code unlocks it.
+  useEffect(() => {
+    if (!locked) inputRef.current?.focus();
+  }, [locked]);
+
+  const startCooldown = (seconds: number) => {
+    const from = Date.now();
+    setNow(from);
+    setResendAt(from + seconds * 1000);
+  };
+
   const changeCode = (next: string) => {
     setCode(next);
     setError(undefined);
@@ -125,14 +143,24 @@ function OtpModalContent({
   };
 
   const verify = async (value = code) => {
-    if (pending || value.length !== otp.length) return;
+    if (pending || locked || value.length !== otp.length) return;
     setPending("verify");
     try {
       await onVerify(value);
     } catch (err) {
-      setError(errorMessage(err));
+      const reason = err instanceof ApiError ? err.code : undefined;
+      if (reason === "INVALID_OTP") wrongTries.current += 1;
       setCode("");
-      inputRef.current?.focus();
+      if (reason === "TOO_MANY_OTP_ATTEMPTS") {
+        setLocked("blocked");
+        setError(errorMessage(err));
+      } else if (wrongTries.current >= otp.maxAttempts) {
+        setLocked("code");
+        setError("Too many wrong tries. Tap Resend code to get a new one.");
+      } else {
+        setError(errorMessage(err));
+        inputRef.current?.focus();
+      }
     } finally {
       setPending(null);
     }
@@ -146,12 +174,13 @@ function OtpModalContent({
       await onResend();
       setCode("");
       setNotice("A new code is on its way.");
-      const sentAt = Date.now();
-      setNow(sentAt);
-      setResendAt(sentAt + otp.resendCooldownSeconds * 1000);
+      wrongTries.current = 0;
+      setLocked(null);
+      startCooldown(otp.resendCooldownSeconds);
       inputRef.current?.focus();
     } catch (err) {
       setError(errorMessage(err));
+      if (err instanceof ApiError && err.retryAfter) startCooldown(err.retryAfter);
     } finally {
       setPending(null);
     }
@@ -228,7 +257,7 @@ function OtpModalContent({
           onChangeText={changeCode}
           onComplete={(value) => void verify(value)}
           hasError={!!error}
-          editable={pending !== "verify"}
+          editable={pending !== "verify" && !locked}
           // Android can drop autoFocus while the modal window is still opening; the
           // input covers the boxes, so one tap anywhere on them focuses it anyway.
           autoFocus
@@ -248,34 +277,37 @@ function OtpModalContent({
         <Button
           label="Verify"
           onPress={() => void verify()}
-          disabled={code.length !== otp.length || pending === "resend"}
+          disabled={code.length !== otp.length || pending === "resend" || locked !== null}
           loading={pending === "verify"}
           testID={`${testID}-verify`}
         />
 
-        <View style={styles.resendRow}>
-          <Text style={styles.muted}>Didn&apos;t get it?</Text>
-          {counting ? (
-            <Text style={styles.muted} accessibilityLiveRegion="none">
-              Resend in {secondsLeft}s
-            </Text>
-          ) : (
-            <Pressable
-              onPress={() => void resend()}
-              disabled={pending !== null}
-              accessibilityRole="button"
-              accessibilityLabel="Resend code"
-              accessibilityState={{ disabled: pending !== null, busy: pending === "resend" }}
-              hitSlop={8}
-              style={({ pressed }) => pressed && styles.pressed}
-              testID={`${testID}-resend`}
-            >
-              <Text style={[styles.resendLink, pending !== null && styles.disabledLink]}>
-                {pending === "resend" ? "Sending…" : "Resend code"}
+        {/* A new code can't be verified either while the API is blocking us. */}
+        {locked === "blocked" ? null : (
+          <View style={styles.resendRow}>
+            <Text style={styles.muted}>Didn&apos;t get it?</Text>
+            {counting ? (
+              <Text style={styles.muted} accessibilityLiveRegion="none">
+                Resend in {secondsLeft}s
               </Text>
-            </Pressable>
-          )}
-        </View>
+            ) : (
+              <Pressable
+                onPress={() => void resend()}
+                disabled={pending !== null}
+                accessibilityRole="button"
+                accessibilityLabel="Resend code"
+                accessibilityState={{ disabled: pending !== null, busy: pending === "resend" }}
+                hitSlop={8}
+                style={({ pressed }) => pressed && styles.pressed}
+                testID={`${testID}-resend`}
+              >
+                <Text style={[styles.resendLink, pending !== null && styles.disabledLink]}>
+                  {pending === "resend" ? "Sending…" : "Resend code"}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        )}
       </Animated.View>
     </KeyboardAvoidingView>
   );

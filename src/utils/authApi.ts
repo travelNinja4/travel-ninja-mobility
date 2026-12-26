@@ -43,22 +43,23 @@ export interface SignupDetails {
   city: string;
 }
 
-interface VerifyOtpResponse extends Omit<AuthSession, "user"> {
-  user: SessionUser | null;
-  signupToken?: string | null;
-  phoneNumber?: string | null;
-}
+type VerifyOtpResponse =
+  | ({ isNewUser: false } & AuthSession)
+  | { isNewUser: true; signupToken: string; phoneNumber: string };
 
 const INVALID_PHONE_NUMBER = "That doesn't look like a valid mobile number.";
 
 const SEND_OTP_ERRORS: Record<string, string> = {
   INVALID_PHONE_NUMBER,
+  OTP_RESEND_COOLDOWN: "We just sent you a code. Please wait before asking for another.",
+  TOO_MANY_OTP_REQUESTS: "Too many attempts, please try again later.",
   OTP_SEND_FAILED: "We couldn't send the code right now. Please try again in a moment.",
 };
 
 const VERIFY_OTP_ERRORS: Record<string, string> = {
   INVALID_PHONE_NUMBER,
   INVALID_OTP: "That code is wrong or has expired. Check it or request a new one.",
+  TOO_MANY_OTP_ATTEMPTS: "Too many wrong codes, please try again later.",
 };
 
 const REGISTER_ERRORS: Record<string, string> = {
@@ -79,7 +80,9 @@ const withFriendlyMessage = async <T>(
     if (error instanceof ApiError) {
       const friendly =
         (error.code && messages[error.code]) || (error.status === 422 ? invalidBody : undefined);
-      if (friendly) throw new ApiError(friendly, error.status, error.code);
+      if (friendly) {
+        throw new ApiError(friendly, error.status, error.code, error.retryAfter);
+      }
     }
     throw error;
   }
@@ -101,13 +104,13 @@ export const sendLoginOtp = async (phoneNumber: string): Promise<void> => {
 
 /**
  * Step 2: checks the code. Resolves to a session for an existing customer, or to
- * a pending sign-up when the number has no account (the API then sends no user).
+ * a pending sign-up when the number has no account.
  */
 export const verifyLoginOtp = async (
   phoneNumber: string,
   otp: string,
 ): Promise<VerifyOtpResult> => {
-  const { user, signupToken, ...data } = await withFriendlyMessage(
+  const result = await withFriendlyMessage(
     apiRequest<VerifyOtpResponse>("/app/v1/auth/verify-otp", {
       method: "POST",
       body: { phoneNumber, otp },
@@ -116,15 +119,11 @@ export const verifyLoginOtp = async (
     VERIFY_OTP_ERRORS.INVALID_OTP,
   );
 
-  if (user) {
-    return {
-      session: { user, access_token: data.access_token, refresh_token: data.refresh_token },
-    };
+  if (result.isNewUser) {
+    return { signup: { token: result.signupToken, phoneNumber: result.phoneNumber } };
   }
-  if (signupToken) {
-    return { signup: { token: signupToken, phoneNumber: data.phoneNumber ?? phoneNumber } };
-  }
-  throw new Error("Something went wrong. Please request a new code.");
+  const { user, access_token, refresh_token } = result;
+  return { session: { user, access_token, refresh_token } };
 };
 
 /** Step 3, new numbers only: creates the account and signs it in. */

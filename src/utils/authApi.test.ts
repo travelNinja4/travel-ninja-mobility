@@ -46,6 +46,20 @@ describe("sendLoginOtp", () => {
 
   /**
    * @test
+   * The resend cooldown keeps the wait the API asks for.
+   */
+  it("keeps the wait of a resend cooldown", async () => {
+    respond(429, {
+      detail: { message: "x", error_code: "OTP_RESEND_COOLDOWN", details: { retryAfter: 42 } },
+    });
+    await expect(sendLoginOtp("+91-9876543210")).rejects.toMatchObject({
+      code: "OTP_RESEND_COOLDOWN",
+      retryAfter: 42,
+    });
+  });
+
+  /**
+   * @test
    * An unknown code keeps the server's message.
    */
   it("falls back to the server message for unknown codes", async () => {
@@ -86,7 +100,7 @@ describe("verifyLoginOtp", () => {
 
   /**
    * @test
-   * A response with a user is a login: it resolves to the session.
+   * `isNewUser: false` is a login: it resolves to the session.
    */
   it("returns the session for an existing customer", async () => {
     const fetchMock = respond(200, {
@@ -102,9 +116,9 @@ describe("verifyLoginOtp", () => {
 
   /**
    * @test
-   * A null user means the number is new: it resolves to a pending sign-up.
+   * `isNewUser: true` has no account yet: it resolves to a pending sign-up.
    */
-  it("returns a pending sign-up when the user is null", async () => {
+  it("returns a pending sign-up for a new number", async () => {
     respond(200, {
       data: { isNewUser: true, user: null, signupToken: "s1", phoneNumber: "+91-9876543210" },
     });

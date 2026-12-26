@@ -12,6 +12,13 @@ import { useTripsStore } from "@/store/trips";
 const TOKEN_KEY = "travelninja.refreshToken";
 const user = { user_id: 7, email: "asha@example.com", role: "customer", fullName: "Asha Rao" };
 const session = { user, access_token: "a1", refresh_token: "r1" };
+const newNumber = {
+  isNewUser: true,
+  user: null,
+  signupToken: "s1",
+  signupTokenExpiresIn: 900,
+  phoneNumber: "+91-9876543210",
+};
 
 /** Answers each auth endpoint, by the last part of its path. */
 const api: Record<string, () => { status: number; data: unknown }> = {};
@@ -44,7 +51,7 @@ describe("login flow", () => {
   afterEach(() => jest.restoreAllMocks());
 
   it("logs an existing customer in without the sign-up form", async () => {
-    api["verify-otp"] = () => ({ status: 200, data: session });
+    api["verify-otp"] = () => ({ status: 200, data: { isNewUser: false, ...session } });
     await openApp("/login");
     await enterCode();
     await waitFor(() => expect(screen).toHavePathname("/explore"));
@@ -52,7 +59,7 @@ describe("login flow", () => {
   });
 
   it("takes a new number through sign-up and into the app", async () => {
-    api["verify-otp"] = () => ({ status: 200, data: { user: null, signupToken: "s1" } });
+    api["verify-otp"] = () => ({ status: 200, data: newNumber });
     api.register = () => ({ status: 201, data: session });
     await openApp("/login");
     await enterCode();
@@ -69,7 +76,7 @@ describe("login flow", () => {
   });
 
   it("returns to login from the sign-up form", async () => {
-    api["verify-otp"] = () => ({ status: 200, data: { user: null, signupToken: "s1" } });
+    api["verify-otp"] = () => ({ status: 200, data: newNumber });
     await openApp("/login");
     await enterCode();
     await waitFor(() => expect(screen).toHavePathname("/signup"));

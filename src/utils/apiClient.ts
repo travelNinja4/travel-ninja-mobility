@@ -42,12 +42,15 @@ export class ApiError extends Error {
   readonly status: number;
   /** Machine-readable code from the API, e.g. "ACCOUNT_NOT_FOUND", when it sends one. */
   readonly code?: string;
+  /** Seconds to wait before trying again, when the API says. */
+  readonly retryAfter?: number;
 
-  constructor(message: string, status: number, code?: string) {
+  constructor(message: string, status: number, code?: string, retryAfter?: number) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -63,17 +66,23 @@ export interface ApiRequestOptions {
 
 /**
  * Error bodies the backend (FastAPI) sends:
- *   business errors   { detail: { success: false, message, error_code } }
+ *   business errors   { detail: { success: false, message, error_code, details? } }
  *   validation (422)  { detail: [{ loc, msg, type, ... }] }
  * A top-level `{ message, error_code }` is accepted too, in case an endpoint skips the `detail` wrapper.
  */
-type ErrorFields = { message?: unknown; error_code?: unknown };
+type ErrorFields = {
+  message?: unknown;
+  error_code?: unknown;
+  details?: { retryAfter?: unknown } | null;
+};
 type ErrorBody = ErrorFields & { detail?: unknown };
 
 const asString = (value: unknown): string | undefined =>
   typeof value === "string" && value.length > 0 ? value : undefined;
 
-const parseErrorBody = (body: unknown): { code?: string; message?: string } => {
+const parseErrorBody = (
+  body: unknown,
+): { code?: string; message?: string; retryAfter?: number } => {
   if (!body || typeof body !== "object") return {};
   const { detail, ...top } = body as ErrorBody;
 
@@ -83,7 +92,12 @@ const parseErrorBody = (body: unknown): { code?: string; message?: string } => {
   if (typeof detail === "string") return { message: asString(detail) };
 
   const fields: ErrorFields = detail && typeof detail === "object" ? detail : top;
-  return { code: asString(fields.error_code), message: asString(fields.message) };
+  const retryAfter = fields.details?.retryAfter;
+  return {
+    code: asString(fields.error_code),
+    message: asString(fields.message),
+    retryAfter: typeof retryAfter === "number" ? retryAfter : undefined,
+  };
 };
 
 const readJson = async (response: Response): Promise<unknown> => {
@@ -137,8 +151,13 @@ export const apiRequest = async <T = null>(
 
   const json = await readJson(response);
   if (!response.ok) {
-    const { code, message } = parseErrorBody(json);
-    throw new ApiError(message ?? "Something went wrong. Please try again.", response.status, code);
+    const { code, message, retryAfter } = parseErrorBody(json);
+    throw new ApiError(
+      message ?? "Something went wrong. Please try again.",
+      response.status,
+      code,
+      retryAfter,
+    );
   }
   return (json as ApiEnvelope<T> | undefined)?.data as T;
 };

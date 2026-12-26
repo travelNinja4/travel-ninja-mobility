@@ -35,6 +35,7 @@ import OtpModal from "@/components/OtpModal";
 import PhoneInput from "@/components/PhoneInput";
 import { phoneCountry } from "@/constants/phoneCountry";
 import { tokens } from "@/constants/tokens";
+import { ApiError } from "@/utils/apiClient";
 import { errorMessage } from "@/utils/errorMessage";
 import { formatPhoneNumber, isValidPhoneNumber } from "@/utils/phoneNumber";
 
@@ -70,6 +71,8 @@ export default function Login({ onSendOtp, onVerifyOtp, onContinueWithGoogle }: 
   const [googleError, setGoogleError] = useState<string>();
   /** The number the open modal's code went to; null while the modal is closed. */
   const [otpPhone, setOtpPhone] = useState<string | null>(null);
+  /** Seconds left on the API's resend cooldown, when the modal opens on an earlier code. */
+  const [resendIn, setResendIn] = useState<number>();
 
   const heroHeight = Math.min(HERO_MAX_HEIGHT, Math.max(HERO_MIN_HEIGHT, height * HERO_RATIO));
   const phoneValid = isValidPhoneNumber(phone, phoneCountry);
@@ -101,9 +104,16 @@ export default function Login({ onSendOtp, onVerifyOtp, onContinueWithGoogle }: 
       setSendError(undefined);
       try {
         await onSendOtp(phone);
+        setResendIn(undefined);
         setOtpPhone(phone);
       } catch (error) {
-        setSendError(errorMessage(error));
+        // This number was sent a code moments ago, so let the user enter that one.
+        if (error instanceof ApiError && error.code === "OTP_RESEND_COOLDOWN") {
+          setResendIn(error.retryAfter);
+          setOtpPhone(phone);
+        } else {
+          setSendError(errorMessage(error));
+        }
       }
     });
   };
@@ -186,6 +196,7 @@ export default function Login({ onSendOtp, onVerifyOtp, onContinueWithGoogle }: 
       <OtpModal
         visible={otpPhone !== null}
         phoneLabel={otpPhone ? formatPhoneNumber(otpPhone, phoneCountry) : ""}
+        resendIn={resendIn}
         onVerify={(code) => onVerifyOtp(otpPhone ?? phone, code)}
         onResend={() => onSendOtp(otpPhone ?? phone)}
         onClose={() => setOtpPhone(null)}
