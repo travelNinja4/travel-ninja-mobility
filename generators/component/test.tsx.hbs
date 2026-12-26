@@ -1,0 +1,31 @@
+import { render, screen } from "@testing-library/react-native";
+
+import {{pascalCase name}} from "./{{pascalCase name}}";
+
+describe("{{pascalCase name}}", () => {
+  /** Base props for {{pascalCase name}} **/
+  const baseProps = {
+    label: "{{pascalCase name}} Test",
+  };
+
+  /**
+   * @test
+   * Renders the {{pascalCase name}} component without throwing an error
+   * and checks that the {{pascalCase name}}Test element is on the screen.
+   *
+   * This ensures that the component loads correctly with the base props.
+   */
+  it("renders without crashing", async () => {
+    await render(<{{pascalCase name}} {...baseProps} />);
+    expect(screen.getByTestId("{{pascalCase name}}Test")).toBeOnTheScreen();
+  });
+
+  /**
+   * @test
+   * Ensures that the label passed via props is rendered as visible text.
+   */
+  it("renders the label", async () => {
+    await render(<{{pascalCase name}} {...baseProps} />);
+    expect(screen.getByText("{{pascalCase name}} component - {{pascalCase name}} Test")).toBeOnTheScreen();
+  });
+});

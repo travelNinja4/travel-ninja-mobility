@@ -43,12 +43,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     "expo-router",
+    "expo-secure-store",
     [
       "expo-splash-screen",
       {
-        backgroundColor: "#208AEF",
-        image: "./assets/images/splash-icon.png",
-        imageWidth: 76,
+        // tokens["color-brand-deep"]: the first stop of the in-app splash gradient,
+        // so the native → JS hand-off is seamless. Plain color until a
+        // brand-mark PNG exists; the default Expo icon would flash otherwise.
+        backgroundColor: "#163b2d",
+        dark: { backgroundColor: "#163b2d" },
       },
     ],
   ],

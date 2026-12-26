@@ -1,17 +1,13 @@
-import { Text, View, StyleSheet } from "react-native";
+import { router } from "expo-router";
+
+import Splash from "@/components/Splash";
+import { useSessionStore } from "@/store/session";
+
+// Read when leaving, not on render: the session can end while the splash is up.
+// replace, not push: back shouldn't land on the splash again.
+const leaveSplash = () =>
+  router.replace(useSessionStore.getState().status === "signedIn" ? "/explore" : "/login");
 
 export default function Index() {
-  return (
-    <View style={styles.container}>
-      <Text>Edit src/app/index.tsx to edit this screen.</Text>
-    </View>
-  );
+  return <Splash onContinue={leaveSplash} />;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});

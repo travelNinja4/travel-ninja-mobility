@@ -1,0 +1,31 @@
+/**
+ * {{ componentDescription }}
+ *
+ * @example
+ * ```tsx
+ * import {{pascalCase name}} from "@/components/{{pascalCase name}}";
+ *
+ * export default function Screen() {
+ *   return <{{pascalCase name}} label="Hello" />;
+ * }
+ * ```
+ */
+
+import { Text, View } from "react-native";
+
+import { styles } from "./{{pascalCase name}}.styles";
+
+/**
+ * Define the props available for the {{pascalCase name}} component.
+ */
+interface {{pascalCase name}}Props {
+  label?: string;
+}
+
+export default function {{pascalCase name}}({ label = "label" }: {{pascalCase name}}Props) {
+  return (
+    <View style={styles.container} testID="{{pascalCase name}}Test">
+      <Text>{{pascalCase name}} component - {label}</Text>
+    </View>
+  );
+}
