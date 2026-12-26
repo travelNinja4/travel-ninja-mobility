@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { mockBookings } from "@/constants/mockBookings";
-import { findMockTour, type Tour } from "@/constants/mockTours";
+import { findMockTour, type MockTour } from "@/constants/mockTours";
 import type { Booking } from "@/store/trips";
 import { useWindowWidth } from "@/utils/useWindowWidth";
 
@@ -18,7 +18,7 @@ const metrics = {
 const render = (ui: ReactElement) =>
   rtlRender(<SafeAreaProvider initialMetrics={metrics}>{ui}</SafeAreaProvider>);
 
-const tripFor = (booking: Booking) => ({ booking, tour: findMockTour(booking.tourId) as Tour });
+const tripFor = (booking: Booking) => ({ booking, tour: findMockTour(booking.tourId) as MockTour });
 // Alleppey, confirmed, 22–25 Jan 2027, Sneha + Arjun, vegetarian meals, UPI.
 const confirmed = mockBookings[0];
 const TODAY = "2026-12-10";

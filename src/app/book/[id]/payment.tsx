@@ -1,17 +1,18 @@
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 
 import Payment from "@/components/Payment";
-import { findMockTour, type Tour } from "@/constants/mockTours";
 import { useBookingStore } from "@/store/booking";
 import { useTripsStore } from "@/store/trips";
 import { bookingReference } from "@/utils/bookingReference";
+import { type BookableTour, isBookable } from "@/utils/toursApi";
+import { useTour } from "@/utils/useTour";
 
 /** Stand-in for the payment gateway round trip. */
 const MOCK_PAYMENT_DELAY_MS = 900;
 
 export default function PaymentScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const tour = findMockTour(id);
+  const { tour } = useTour(id);
 
   const tourId = useBookingStore((s) => s.tourId);
   const seats = useBookingStore((s) => s.seats);
@@ -23,22 +24,28 @@ export default function PaymentScreen() {
   const confirmBooking = useBookingStore((s) => s.confirmBooking);
   const addBooking = useTripsStore((s) => s.addBooking);
 
-  if (!tour) return <Redirect href="/explore" />;
   // No draft (deep link or refresh), or traveler details were skipped.
-  if (tourId !== tour.id || !lead.name) {
-    return <Redirect href={{ pathname: "/book/[id]", params: { id: tour.id } }} />;
+  if (!tour || !isBookable(tour) || tourId !== tour.id || !lead.name) {
+    return <Redirect href={{ pathname: "/book/[id]", params: { id } }} />;
   }
 
   const total = tour.price * seats;
 
   // TODO: create the booking and charge through the payment gateway.
-  const pay = async (paidTour: Tour) => {
+  const pay = async (paidTour: BookableTour) => {
     await new Promise((resolve) => setTimeout(resolve, MOCK_PAYMENT_DELAY_MS));
     const reference = bookingReference(paidTour.departureDate);
     confirmBooking({ reference, tourId: paidTour.id, seats, amount: total, paymentMethod });
     addBooking({
       reference,
       tourId: paidTour.id,
+      tour: {
+        id: paidTour.id,
+        title: paidTour.title,
+        image: paidTour.image,
+        agency: paidTour.agency,
+        cancellationPolicy: paidTour.cancellationPolicy,
+      },
       departureDate: paidTour.departureDate,
       returnDate: paidTour.returnDate,
       seats,

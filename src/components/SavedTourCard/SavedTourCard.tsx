@@ -18,9 +18,9 @@ import { SymbolView } from "expo-symbols";
 import { Pressable, type StyleProp, Text, View, type ViewStyle } from "react-native";
 
 import HeartIcon from "@/components/HeartIcon";
-import type { Tour } from "@/constants/mockTours";
 import { tokens } from "@/constants/tokens";
 import { formatInr } from "@/utils/formatInr";
+import type { TourSummary } from "@/utils/toursApi";
 
 import { HEART_SIZE, STAR_SIZE, styles } from "./SavedTourCard.styles";
 
@@ -28,10 +28,10 @@ import { HEART_SIZE, STAR_SIZE, styles } from "./SavedTourCard.styles";
  * Define the props available for the SavedTourCard component.
  */
 interface SavedTourCardProps {
-  tour: Tour;
-  onPress: (tour: Tour) => void;
+  tour: TourSummary;
+  onPress: (tour: TourSummary) => void;
   /** Un-saves the tour from the heart. */
-  onRemove: (tour: Tour) => void;
+  onRemove: (tour: TourSummary) => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
@@ -50,7 +50,7 @@ export default function SavedTourCard({
     <Pressable
       onPress={() => onPress(tour)}
       accessibilityRole="button"
-      accessibilityLabel={`${tour.title}, ${tour.destination}, ${days}, by ${tour.agency}, ${price} per person`}
+      accessibilityLabel={`${tour.title}, ${tour.destination}, ${days}, ${tour.agency ? `by ${tour.agency}, ` : ""}${price} per person`}
       accessibilityHint="Opens the tour details"
       testID={testID}
       style={({ pressed }) => [styles.card, pressed && styles.pressed, style]}

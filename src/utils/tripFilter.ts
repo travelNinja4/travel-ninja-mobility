@@ -9,15 +9,14 @@
  * nothing is parsed into a Date and time zones can't shift a trip by a day.
  */
 
-import type { Tour } from "@/constants/mockTours";
-import type { Booking } from "@/store/trips";
+import type { BookedTour, Booking } from "@/store/trips";
 
 export type TripFilter = "upcoming" | "past" | "cancelled";
 
 /** A booking with the tour it's for, ready to show. */
 export interface Trip {
   booking: Booking;
-  tour: Tour;
+  tour: BookedTour;
 }
 
 export const TRIP_FILTERS: readonly TripFilter[] = ["upcoming", "past", "cancelled"];

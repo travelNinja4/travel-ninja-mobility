@@ -14,14 +14,14 @@
  */
 
 import { SymbolView } from "expo-symbols";
-import { FlatList, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Button from "@/components/Button";
 import SavedTourCard from "@/components/SavedTourCard";
-import type { Tour } from "@/constants/mockTours";
 import { tokens } from "@/constants/tokens";
 import { getGridMetrics } from "@/utils/gridMetrics";
+import type { TourSummary } from "@/utils/toursApi";
 import { useWindowWidth } from "@/utils/useWindowWidth";
 
 import { EMPTY_ICON_SIZE, styles } from "./Favorites.styles";
@@ -31,9 +31,14 @@ import { EMPTY_ICON_SIZE, styles } from "./Favorites.styles";
  */
 interface FavoritesProps {
   /** Saved tours, in the order to show them (most recently saved first). */
-  tours: readonly Tour[];
-  onTourPress: (tour: Tour) => void;
-  onRemove: (tour: Tour) => void;
+  tours: readonly TourSummary[];
+  onTourPress: (tour: TourSummary) => void;
+  onRemove: (tour: TourSummary) => void;
+  /** Some saved tours are still on their way. */
+  loading?: boolean;
+  /** Some saved tours failed to load; shown with a retry button. */
+  error?: string;
+  onRetry?: () => void;
   /** Empty-state call to action. */
   onExplore: () => void;
 }
@@ -62,11 +67,31 @@ function EmptyState({ onExplore }: { onExplore: () => void }) {
   );
 }
 
-export default function Favorites({ tours, onTourPress, onRemove, onExplore }: FavoritesProps) {
+export default function Favorites({
+  tours,
+  loading = false,
+  error,
+  onRetry,
+  onTourPress,
+  onRemove,
+  onExplore,
+}: FavoritesProps) {
   const width = useWindowWidth();
   const insets = useSafeAreaInsets();
   const { columns, cardWidth, gap, paddingHorizontal } = getGridMetrics(width);
   const isEmpty = tours.length === 0;
+  const status = loading ? (
+    <ActivityIndicator
+      color={tokens["color-brand"]}
+      style={styles.status}
+      accessibilityLabel="Loading saved tours"
+    />
+  ) : error ? (
+    <View style={styles.status} role="alert">
+      <Text style={styles.emptyText}>{error}</Text>
+      {onRetry ? <Button variant="secondary" label="Try again" onPress={onRetry} /> : null}
+    </View>
+  ) : null;
 
   return (
     <FlatList
@@ -91,7 +116,8 @@ export default function Favorites({ tours, onTourPress, onRemove, onExplore }: F
           </Text>
         )
       }
-      ListEmptyComponent={<EmptyState onExplore={onExplore} />}
+      ListEmptyComponent={status ?? <EmptyState onExplore={onExplore} />}
+      ListFooterComponent={isEmpty ? undefined : (status ?? undefined)}
       columnWrapperStyle={columns > 1 ? { gap } : undefined}
       contentContainerStyle={[
         styles.content,

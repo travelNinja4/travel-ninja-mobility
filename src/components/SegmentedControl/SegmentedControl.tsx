@@ -32,8 +32,11 @@ export interface SegmentedOption<T extends string> {
 interface SegmentedControlProps<T extends string> {
   label: string;
   options: readonly SegmentedOption<T>[];
-  value: T;
+  /** null until the user picks one. */
+  value: T | null;
   onChange: (value: T) => void;
+  error?: string;
+  disabled?: boolean;
   testID?: string;
 }
 
@@ -42,21 +45,28 @@ export default function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
+  error,
+  disabled = false,
   testID = "SegmentedControlTest",
 }: SegmentedControlProps<T>) {
   return (
     <View style={styles.container} testID={testID}>
       <Text style={styles.label}>{label}</Text>
-      <View style={styles.track} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      <View
+        style={[styles.track, !!error && styles.trackError]}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={label}
+      >
         {options.map((option) => {
           const selected = option.value === value;
           return (
             <Pressable
               key={option.value}
               onPress={() => onChange(option.value)}
+              disabled={disabled}
               accessibilityRole="radio"
               accessibilityLabel={option.label}
-              accessibilityState={{ selected, checked: selected }}
+              accessibilityState={{ selected, checked: selected, disabled }}
               style={({ pressed }) => [
                 styles.option,
                 selected && styles.optionSelected,
@@ -74,6 +84,11 @@ export default function SegmentedControl<T extends string>({
           );
         })}
       </View>
+      {error ? (
+        <Text style={styles.error} accessibilityLiveRegion="polite" role="alert">
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }

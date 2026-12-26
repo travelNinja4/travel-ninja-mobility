@@ -24,9 +24,9 @@ import Button from "@/components/Button";
 import Divider from "@/components/Divider";
 import Panel from "@/components/Panel";
 import QuantityStepper from "@/components/QuantityStepper";
-import type { Tour } from "@/constants/mockTours";
 import { formatDateRange } from "@/utils/formatDateRange";
 import { formatInr } from "@/utils/formatInr";
+import type { BookableTour } from "@/utils/toursApi";
 
 import { styles } from "./SelectSeats.styles";
 
@@ -37,7 +37,7 @@ export const MAX_SEATS_PER_BOOKING = 10;
  * Define the props available for the SelectSeats component.
  */
 interface SelectSeatsProps {
-  tour: Tour;
+  tour: BookableTour;
   seats: number;
   onChangeSeats: (seats: number) => void;
   onBack: () => void;
@@ -116,7 +116,11 @@ export default function SelectSeats({
       <Panel title="Need help?" spacing="sm">
         <Text style={styles.muted}>Ask the agency about kids, meals or add-ons before paying.</Text>
         <View style={styles.helpButton}>
-          <Button variant="secondary" label={`Message ${tour.agency}`} onPress={onMessageAgency} />
+          <Button
+            variant="secondary"
+            label={`Message ${tour.agency ?? "the agency"}`}
+            onPress={onMessageAgency}
+          />
         </View>
       </Panel>
     </BookingScreen>

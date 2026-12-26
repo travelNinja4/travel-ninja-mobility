@@ -1,51 +1,24 @@
 /**
- * Mock featured tours for the Explore screen until the tours API exists
+ * Sample tours behind the sample trips, until trips come from the bookings API
  *
  * Fields mirror what an agency fills in on the agency dashboard's tour form
  * (basics, cover & gallery, itinerary, inclusions & policy, schedule & pricing),
  * plus what the platform derives (rating, reviews, seats left).
  */
 
+import type { BookableTour } from "@/utils/toursApi";
+
 export type TourCategory =
   "Nature" | "Heritage" | "Adventure" | "Beach" | "Cultural" | "Relaxation";
 
-export interface ItineraryDay {
-  title: string;
-  location: string;
-  description: string;
-}
-
-export interface Tour {
-  id: string;
-  title: string;
-  /** "Place, State" as shown on the card. */
-  destination: string;
+/** A sample tour has every field the API may leave empty. */
+export interface MockTour extends BookableTour {
   category: TourCategory;
   description: string;
   agency: string;
   guideName: string;
-
-  /** Card-sized cover photo. */
   image: string;
-  /** Large photos for the detail gallery, cover first. */
-  gallery: string[];
-
-  durationDays: number;
-  /** ISO dates, YYYY-MM-DD. */
-  departureDate: string;
-  returnDate: string;
-  /** Rupees per person. */
-  price: number;
-  capacity: number;
-  seatsLeft: number;
-
-  /** One entry per day, in order. */
-  itinerary: ItineraryDay[];
-  inclusions: string[];
-  exclusions: string[];
   cancellationPolicy: string;
-
-  rating: number;
   reviewCount: number;
 }
 
@@ -69,7 +42,7 @@ const PHOTO = {
   tajMahal: "1524492412937-b28074a5d7da",
 } as const;
 
-export const mockTours: readonly Tour[] = [
+export const mockTours: readonly MockTour[] = [
   {
     id: "coorg-weekend-escape",
     title: "Coorg Weekend Escape",
@@ -428,5 +401,5 @@ export const mockTours: readonly Tour[] = [
   },
 ];
 
-export const findMockTour = (id: string): Tour | undefined =>
+export const findMockTour = (id: string): MockTour | undefined =>
   mockTours.find((tour) => tour.id === id);

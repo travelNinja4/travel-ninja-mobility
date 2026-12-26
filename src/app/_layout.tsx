@@ -11,6 +11,7 @@ import { useEffect } from "react";
 import { tokens } from "@/constants/tokens";
 import { textStyles } from "@/constants/typography";
 import { rehydrateFavorites } from "@/store/favorites";
+import { useSessionStore } from "@/store/session";
 import { rehydrateTrips } from "@/store/trips";
 
 const pushedScreenOptions = {
@@ -22,7 +23,7 @@ const pushedScreenOptions = {
   headerTitleStyle: { ...textStyles.topbarTitle, color: tokens["color-text"] },
 } as const;
 
-// Keep the native splash up until fonts are ready. Must run at module scope.
+// Keep the native splash up until the fonts and the saved session are ready. Must run at module scope.
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ duration: 300, fade: true });
 
@@ -35,12 +36,16 @@ export default function RootLayout() {
     PlusJakartaSans_700Bold,
     PlusJakartaSans_800ExtraBold,
   });
-  const ready = loaded || !!error;
+  const status = useSessionStore((state) => state.status);
+  const signingUp = useSessionStore((state) => state.signup !== null);
+  const signedIn = status === "signedIn";
+  const ready = (loaded || !!error) && status !== "loading";
 
   // After mount, so the web build's first render matches the server HTML.
   useEffect(() => {
     void rehydrateFavorites();
     void rehydrateTrips();
+    void useSessionStore.getState().restore();
   }, []);
 
   useEffect(() => {
@@ -52,29 +57,36 @@ export default function RootLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" options={{ animation: "none" }} />
-      <Stack.Screen name="login" options={{ animation: "fade" }} />
-      <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
-      {/* Full screen, no tab bar: the gallery draws its own back button. */}
-      <Stack.Screen name="tours/[id]" />
-      {/* Booking steps draw their own top bar so the keyboard handling spans the whole screen. */}
-      <Stack.Screen name="book/[id]/index" />
-      <Stack.Screen name="book/[id]/travelers" />
-      <Stack.Screen name="book/[id]/payment" />
-      {/* End of the flow: no swipe back into payment. */}
-      <Stack.Screen
-        name="book/[id]/confirmed"
-        options={{ animation: "fade", gestureEnabled: false }}
-      />
-      {/* Pushed from the header heart and bell; native header gives a back button everywhere. */}
-      <Stack.Screen name="favorites" options={{ ...pushedScreenOptions, title: "Saved tours" }} />
-      <Stack.Screen
-        name="trips/[reference]"
-        options={{ ...pushedScreenOptions, title: "Trip detail" }}
-      />
-      <Stack.Screen
-        name="notifications"
-        options={{ ...pushedScreenOptions, title: "Notifications" }}
-      />
+      <Stack.Protected guard={!signedIn} redirectTo="/explore">
+        <Stack.Screen name="login" options={{ animation: "fade" }} />
+        <Stack.Protected guard={signingUp} redirectTo="/login">
+          <Stack.Screen name="signup" options={{ animation: "fade" }} />
+        </Stack.Protected>
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn} redirectTo="/login">
+        <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+        {/* Full screen, no tab bar: the gallery draws its own back button. */}
+        <Stack.Screen name="tours/[id]" />
+        {/* Booking steps draw their own top bar so the keyboard handling spans the whole screen. */}
+        <Stack.Screen name="book/[id]/index" />
+        <Stack.Screen name="book/[id]/travelers" />
+        <Stack.Screen name="book/[id]/payment" />
+        {/* End of the flow: no swipe back into payment. */}
+        <Stack.Screen
+          name="book/[id]/confirmed"
+          options={{ animation: "fade", gestureEnabled: false }}
+        />
+        {/* Pushed from the header heart and bell; native header gives a back button everywhere. */}
+        <Stack.Screen name="favorites" options={{ ...pushedScreenOptions, title: "Saved tours" }} />
+        <Stack.Screen
+          name="trips/[reference]"
+          options={{ ...pushedScreenOptions, title: "Trip detail" }}
+        />
+        <Stack.Screen
+          name="notifications"
+          options={{ ...pushedScreenOptions, title: "Notifications" }}
+        />
+      </Stack.Protected>
     </Stack>
   );
 }

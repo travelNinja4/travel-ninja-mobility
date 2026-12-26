@@ -14,8 +14,9 @@
  * - Submitting (Search, Enter, "See all results") or picking a destination
  *   filters the grid itself. Clearing the field brings the featured tours back.
  *
- * The index is built once per tour list and each keystroke is matched through
- * `useDeferredValue`, so typing stays responsive even on long lists.
+ * Tours come from the API a page at a time as the list scrolls. Search results are
+ * a second list, so clearing a search returns to the featured tours instantly, with
+ * every page already loaded.
  *
  * @example
  * ```tsx
@@ -23,16 +24,18 @@
  * import Explore from "@/components/Explore";
  *
  * export default function ExploreScreen() {
- *   return <Explore tours={mockTours} />;
+ *   return <Explore firstName="Sneha" onTourPress={openTour} />;
  * }
  * ```
  */
 
-import { useDeferredValue, useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
   Platform,
   Pressable,
+  RefreshControl,
   Text,
   type TextInputInstance,
   type TextInputKeyPressEvent,
@@ -41,22 +44,20 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import BrandLogo from "@/components/BrandLogo";
+import Button from "@/components/Button";
 import HeaderActions from "@/components/HeaderActions";
 import SearchBar from "@/components/SearchBar";
 import SearchSuggestions from "@/components/SearchSuggestions";
 import TourCard from "@/components/TourCard";
-import type { Tour } from "@/constants/mockTours";
 import { layout } from "@/constants/navigation";
 import { tokens } from "@/constants/tokens";
 import { useFavoritesStore, useIsFavorite } from "@/store/favorites";
-import { buildTourSearchIndex, searchTours } from "@/utils/tourSearch";
+import type { TourSummary } from "@/utils/toursApi";
+import { useTourFeed } from "@/utils/useTourFeed";
+import { useTourSuggestions } from "@/utils/useTourSuggestions";
 import { useWindowWidth } from "@/utils/useWindowWidth";
 
 import { getGridMetrics, styles } from "./Explore.styles";
-
-/** Suggestions stay short enough to scan; "See all results" shows the rest. */
-const SUGGESTED_TOURS = 5;
-const SUGGESTED_DESTINATIONS = 3;
 
 /** What the grid is currently filtered by. */
 type AppliedSearch = { kind: "query"; value: string } | { kind: "destination"; value: string };
@@ -65,10 +66,9 @@ type AppliedSearch = { kind: "query"; value: string } | { kind: "destination"; v
  * Define the props available for the Explore component.
  */
 interface ExploreProps {
-  tours: readonly Tour[];
   /** Shown in the greeting, e.g. "Hi, Sneha". */
   firstName?: string;
-  onTourPress?: (tour: Tour) => void;
+  onTourPress?: (tour: TourSummary) => void;
 }
 
 /**
@@ -80,8 +80,8 @@ function SaveableTourCard({
   onPress,
   width,
 }: {
-  tour: Tour;
-  onPress?: (tour: Tour) => void;
+  tour: TourSummary;
+  onPress?: (tour: TourSummary) => void;
   width: number;
 }) {
   const isSaved = useIsFavorite(tour.id);
@@ -98,7 +98,7 @@ function SaveableTourCard({
   );
 }
 
-export default function Explore({ tours, firstName, onTourPress }: ExploreProps) {
+export default function Explore({ firstName, onTourPress }: ExploreProps) {
   const width = useWindowWidth();
   const insets = useSafeAreaInsets();
   // On wide windows the TabNavigator header already shows the brand and actions.
@@ -115,27 +115,16 @@ export default function Explore({ tours, firstName, onTourPress }: ExploreProps)
   const [activeIndex, setActiveIndex] = useState(-1);
   const [applied, setApplied] = useState<AppliedSearch | null>(null);
 
-  // Typing updates the field immediately; matching runs at lower priority.
-  const deferredQuery = useDeferredValue(query);
-  const index = useMemo(() => buildTourSearchIndex(tours), [tours]);
-  const suggestions = useMemo(
-    () =>
-      searchTours(index, deferredQuery, {
-        tourLimit: SUGGESTED_TOURS,
-        destinationLimit: SUGGESTED_DESTINATIONS,
-      }),
-    [index, deferredQuery],
-  );
-  const results = useMemo(() => {
-    if (!applied) return tours;
-    if (applied.kind === "destination") {
-      return tours.filter((tour) => tour.destination === applied.value);
-    }
-    return searchTours(index, applied.value).tours;
-  }, [tours, index, applied]);
+  const featured = useTourFeed("");
+  // A destination's full name is a search too: the API matches it against destinations.
+  const searched = useTourFeed(applied ? applied.value : null);
+  const feed = applied ? searched : featured;
 
   const showSuggestions = open && query.trim().length > 0;
+  const suggestions = useTourSuggestions(showSuggestions ? query : "");
   const suggestionCount = suggestions.destinations.length + suggestions.tours.length;
+  // A shorter list can arrive while a lower row is highlighted.
+  const highlighted = activeIndex < suggestionCount ? activeIndex : -1;
 
   const close = () => {
     setOpen(false);
@@ -149,7 +138,7 @@ export default function Explore({ tours, firstName, onTourPress }: ExploreProps)
     inputRef.current?.blur();
   };
 
-  const selectTour = (tour: Tour) => {
+  const selectTour = (tour: TourSummary) => {
     close();
     inputRef.current?.blur();
     onTourPress?.(tour);
@@ -157,10 +146,10 @@ export default function Explore({ tours, firstName, onTourPress }: ExploreProps)
 
   const submit = () => {
     // Enter on a highlighted row opens that row, like any combobox.
-    if (showSuggestions && activeIndex >= 0) {
+    if (showSuggestions && highlighted >= 0) {
       const { destinations, tours: suggestedTours } = suggestions;
-      if (activeIndex < destinations.length) selectDestination(destinations[activeIndex].name);
-      else selectTour(suggestedTours[activeIndex - destinations.length]);
+      if (highlighted < destinations.length) selectDestination(destinations[highlighted].name);
+      else selectTour(suggestedTours[highlighted - destinations.length]);
       return;
     }
     const value = query.trim();
@@ -209,11 +198,11 @@ export default function Explore({ tours, firstName, onTourPress }: ExploreProps)
   const suggestionPanel = showSuggestions ? (
     <SearchSuggestions
       variant={variant}
-      query={deferredQuery}
+      query={query}
       destinations={suggestions.destinations}
       tours={suggestions.tours}
-      totalTours={suggestions.totalTours}
-      activeIndex={activeIndex}
+      status={suggestions.status}
+      activeIndex={highlighted}
       onActiveIndexChange={setActiveIndex}
       onSelectDestination={selectDestination}
       onSelectTour={selectTour}
@@ -283,9 +272,13 @@ export default function Explore({ tours, firstName, onTourPress }: ExploreProps)
           </Text>
           {applied ? (
             <View style={styles.sectionEnd}>
-              <Text style={styles.resultCount}>
-                {results.length} {results.length === 1 ? "tour" : "tours"}
-              </Text>
+              {feed.tours.length > 0 ? (
+                <Text style={styles.resultCount}>
+                  {/* The API gives no total, only whether more may follow. */}
+                  {feed.tours.length}
+                  {feed.hasMore ? "+" : ""} {feed.tours.length === 1 ? "tour" : "tours"}
+                </Text>
+              ) : null}
               <Pressable
                 onPress={clear}
                 accessibilityRole="button"
@@ -302,12 +295,28 @@ export default function Explore({ tours, firstName, onTourPress }: ExploreProps)
     </View>
   );
 
+  const failure = feed.error ? (
+    <View style={styles.failure} role="alert" accessibilityLiveRegion="polite">
+      <Text style={styles.empty}>{feed.error}</Text>
+      <Button variant="secondary" label="Try again" onPress={feed.retry} testID="ExploreRetry" />
+    </View>
+  ) : null;
+
+  const spinner = (label: string) => (
+    <ActivityIndicator
+      color={tokens["color-brand"]}
+      style={styles.spinner}
+      accessibilityLabel={label}
+      testID="ExploreLoading"
+    />
+  );
+
   return (
     <FlatList
       // numColumns can't change on a mounted FlatList; remount when the grid reflows.
       key={columns}
       // Phones swap the grid for the suggestion list while typing.
-      data={inlineSuggestions ? [] : results}
+      data={inlineSuggestions ? [] : feed.tours}
       keyExtractor={(tour) => tour.id}
       numColumns={columns}
       renderItem={({ item }) => (
@@ -317,13 +326,34 @@ export default function Explore({ tours, firstName, onTourPress }: ExploreProps)
       // Lifts the header (and the dropdown hanging off it) above the cards.
       ListHeaderComponentStyle={styles.headerLayer}
       ListEmptyComponent={
-        inlineSuggestions ? undefined : (
-          <Text style={styles.empty}>
-            {applied
-              ? "No tours match your search. Try a different place or agency."
-              : "No featured tours right now."}
-          </Text>
-        )
+        inlineSuggestions
+          ? undefined
+          : (failure ??
+            (feed.pending ? (
+              spinner("Loading tours")
+            ) : (
+              <Text style={styles.empty}>
+                {applied
+                  ? "No tours match your search. Try a different place or agency."
+                  : "No featured tours right now."}
+              </Text>
+            )))
+      }
+      ListFooterComponent={
+        inlineSuggestions || feed.tours.length === 0
+          ? undefined
+          : (failure ?? (feed.pending === "more" ? spinner("Loading more tours") : undefined))
+      }
+      onEndReached={inlineSuggestions ? undefined : feed.loadMore}
+      // A screen early, so the next page is usually there before the user is.
+      onEndReachedThreshold={1}
+      refreshControl={
+        <RefreshControl
+          refreshing={feed.pending === "refresh"}
+          onRefresh={feed.refresh}
+          tintColor={tokens["color-brand"]}
+          colors={[tokens["color-brand"]]}
+        />
       }
       columnWrapperStyle={columns > 1 ? { gap } : undefined}
       contentContainerStyle={[

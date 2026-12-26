@@ -2,7 +2,7 @@ import { fireEvent, render as rtlRender, screen } from "@testing-library/react-n
 import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { findMockTour, type Tour } from "@/constants/mockTours";
+import { findMockTour, type MockTour } from "@/constants/mockTours";
 
 import SelectSeats from "./SelectSeats";
 
@@ -14,7 +14,7 @@ const metrics = {
 const render = (ui: ReactElement) =>
   rtlRender(<SafeAreaProvider initialMetrics={metrics}>{ui}</SafeAreaProvider>);
 
-const tour = findMockTour("coorg-weekend-escape") as Tour;
+const tour = findMockTour("coorg-weekend-escape") as MockTour;
 
 describe("SelectSeats", () => {
   /** Base props for SelectSeats **/
