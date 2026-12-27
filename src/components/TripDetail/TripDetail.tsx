@@ -7,7 +7,9 @@
  *
  * - Upcoming: Tour info, plus Request cancellation until the trip starts.
  * - Past: no actions, the trip is over.
- * - Cancelled: Book again.
+ * - Cancelled or expired: Book again.
+ *
+ * Pulling down refreshes the booking.
  *
  * @example
  * ```tsx
@@ -18,6 +20,7 @@
  *   onTourInfo={openTour}
  *   onRequestCancellation={askToCancel}
  *   onBookAgain={rebook}
+ *   onRefresh={refresh}
  * />
  * ```
  */
@@ -25,7 +28,7 @@
 import { Image } from "expo-image";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { useMemo } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Button from "@/components/Button";
@@ -36,7 +39,8 @@ import { layout } from "@/constants/navigation";
 import { phoneCountry } from "@/constants/phoneCountry";
 import { tokens } from "@/constants/tokens";
 import type { PaymentMethod } from "@/store/booking";
-import type { Booking } from "@/store/trips";
+import type { Booking, PaymentStatus } from "@/store/trips";
+import type { Gender } from "@/utils/authApi";
 import { formatDate } from "@/utils/formatDate";
 import { formatInr } from "@/utils/formatInr";
 import { localIsoDate, type Trip, tripFilterOf } from "@/utils/tripFilter";
@@ -50,14 +54,18 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   netbanking: "Net banking",
 };
 
+const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
+  unpaid: "Not paid",
+  paid: "Paid",
+  refunded: "Refunded",
+};
+
+const GENDER_LABELS: Record<Gender, string> = { female: "Female", male: "Male" };
+
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-/** "2 adults", "1 adult, 1 child", or "3 seats" when the booking has no traveler details. */
-export const travelerSummary = (booking: Booking): string => {
-  if (!booking.guests) return plural(booking.seats, "seat", "seats");
-  // The lead traveler is always an adult.
-  const children = booking.guests.filter((g) => g.ageGroup === "child").length;
-  const adults = booking.seats - children;
+/** "2 adults" or "1 adult, 1 child". */
+export const travelerSummary = ({ adults, children }: Booking): string => {
   const parts = [plural(adults, "adult", "adults")];
   if (children > 0) parts.push(plural(children, "child", "children"));
   return parts.join(", ");
@@ -78,6 +86,10 @@ interface TripDetailProps {
   onRequestCancellation: (trip: Trip) => void;
   /** Cancelled trips: start a new booking of the same tour. */
   onBookAgain: (trip: Trip) => void;
+  onRefresh: () => void;
+  refreshing?: boolean;
+  /** Why the booking couldn't be brought up to date; the details shown may be old. */
+  refreshError?: string;
   /** YYYY-MM-DD that splits upcoming from past trips. Defaults to today on the device. */
   today?: string;
   testID?: string;
@@ -147,7 +159,13 @@ function Travelers({ booking }: { booking: Booking }) {
         <View key={`${guest.name}-${i}`} style={[styles.traveler, styles.travelerDivider]}>
           <View style={styles.travelerRow}>
             <Text style={styles.travelerName}>{guest.name || `Guest ${i + 1}`}</Text>
-            <Text style={styles.muted}>{guest.ageGroup === "child" ? "Child" : "Adult"}</Text>
+            <Text style={styles.muted}>
+              {guest.ageGroup === "child"
+                ? "Child"
+                : ["Adult", guest.gender && GENDER_LABELS[guest.gender]]
+                    .filter(Boolean)
+                    .join(" · ")}
+            </Text>
           </View>
         </View>
       ))}
@@ -167,6 +185,9 @@ export default function TripDetail({
   onTourInfo,
   onRequestCancellation,
   onBookAgain,
+  onRefresh,
+  refreshing = false,
+  refreshError,
   today,
   testID = "TripDetailTest",
 }: TripDetailProps) {
@@ -190,6 +211,14 @@ export default function TripDetail({
       style={styles.root}
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + tokens["space-6"] }]}
       showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          tintColor={tokens["color-brand"]}
+          colors={[tokens["color-brand"]]}
+        />
+      }
       testID={testID}
     >
       <View style={styles.column}>
@@ -216,7 +245,20 @@ export default function TripDetail({
           </View>
         </View>
 
-        {isCancelled ? (
+        {refreshError ? (
+          <Notice
+            tone="warning"
+            icon={{ ios: "exclamationmark.triangle", android: "warning", web: "warning" }}
+          >
+            {`${refreshError} These details may be out of date.`}
+          </Notice>
+        ) : null}
+
+        {booking.status === "expired" ? (
+          <Notice tone="neutral" icon={{ ios: "clock", android: "schedule", web: "schedule" }}>
+            This booking wasn’t paid in time, so its seats were released.
+          </Notice>
+        ) : isCancelled ? (
           <Notice tone="danger" icon={{ ios: "xmark.circle", android: "cancel", web: "cancel" }}>
             {booking.cancelledAt
               ? "You cancelled this booking. Any refund follows the agency's cancellation policy."
@@ -231,7 +273,9 @@ export default function TripDetail({
           </Notice>
         ) : booking.status === "pending" ? (
           <Notice tone="warning" icon={{ ios: "clock", android: "schedule", web: "schedule" }}>
-            {`Waiting for ${tour.agency ?? "the agency"} to confirm your seats. We'll notify you when they do.`}
+            {booking.paymentStatus === "unpaid"
+              ? "This booking is waiting for payment."
+              : `Waiting for ${tour.agency ?? "the agency"} to confirm your seats. We'll notify you when they do.`}
           </Notice>
         ) : null}
 
@@ -252,7 +296,7 @@ export default function TripDetail({
           <View style={statCell}>
             <Stat
               label="Payment"
-              value="Paid"
+              value={PAYMENT_STATUS_LABELS[booking.paymentStatus]}
               caption={booking.paymentMethod && PAYMENT_METHOD_LABELS[booking.paymentMethod]}
             />
           </View>

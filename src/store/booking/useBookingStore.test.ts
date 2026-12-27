@@ -1,16 +1,12 @@
 import { act } from "@testing-library/react-native";
 
+import { mockBookings } from "@/constants/mockBookings";
+
 import { useBookingStore } from "./useBookingStore";
 
 const store = () => useBookingStore.getState();
 
-const confirmation = {
-  reference: "TN-2027-1049",
-  tourId: "coorg",
-  seats: 2,
-  amount: 25000,
-  paymentMethod: "upi" as const,
-};
+const confirmation = mockBookings[0];
 
 describe("useBookingStore", () => {
   beforeEach(() => {

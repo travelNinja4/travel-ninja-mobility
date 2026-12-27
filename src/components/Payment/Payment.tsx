@@ -2,7 +2,8 @@
  * Booking step 3: price summary and payment method
  *
  * Owns the in-flight state of the payment, so the Pay button shows a spinner
- * and can't be tapped twice; the actual payment call is passed in.
+ * and can't be tapped twice; the actual payment call is passed in. When the
+ * booking can't be paid any more, Pay is replaced by a way back to the tour.
  *
  * @example
  * ```tsx
@@ -16,6 +17,7 @@
  *   onChangeMethod={setMethod}
  *   onBack={router.back}
  *   onPay={pay}
+ *   onRestart={backToTour}
  * />
  * ```
  */
@@ -31,6 +33,8 @@ import Panel from "@/components/Panel";
 import RadioCard from "@/components/RadioCard";
 import { tokens } from "@/constants/tokens";
 import type { PaymentMethod } from "@/store/booking";
+import { needsNewBooking } from "@/utils/bookingsApi";
+import { errorMessage } from "@/utils/errorMessage";
 import { formatInr } from "@/utils/formatInr";
 
 import { SHIELD_SIZE, styles } from "./Payment.styles";
@@ -58,8 +62,10 @@ interface PaymentProps {
   method: PaymentMethod;
   onChangeMethod: (method: PaymentMethod) => void;
   onBack: () => void;
-  /** Rejecting shows a retry message instead of navigating away. */
+  /** Reject with a user-facing message to show it. */
   onPay: () => void | Promise<void>;
+  /** Leaves to book again, once the held seats are gone. */
+  onRestart: () => void;
 }
 
 export default function Payment({
@@ -71,19 +77,20 @@ export default function Payment({
   onChangeMethod,
   onBack,
   onPay,
+  onRestart,
 }: PaymentProps) {
   const [paying, setPaying] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<{ message: string; restart: boolean }>();
   const due = total + fees;
 
   const pay = async () => {
     if (paying) return;
     setPaying(true);
-    setFailed(false);
+    setFailure(undefined);
     try {
       await onPay();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailure({ message: errorMessage(error), restart: needsNewBooking(error) });
     } finally {
       setPaying(false);
     }
@@ -93,12 +100,13 @@ export default function Payment({
     <BookingScreen
       title="Payment"
       step={3}
-      onBack={onBack}
+      // Leaving mid-payment could lead to booking, and paying, twice.
+      onBack={() => !paying && onBack()}
       testID="PaymentTest"
       footer={
         <BookingFooter
-          label={`Pay ${formatInr(due)}`}
-          onPress={() => void pay()}
+          label={failure?.restart ? "Back to tour" : `Pay ${formatInr(due)}`}
+          onPress={failure?.restart ? onRestart : () => void pay()}
           loading={paying}
           testID="PaymentFooter"
         />
@@ -131,18 +139,16 @@ export default function Payment({
               description={option.description}
               selected={method === option.value}
               onPress={() => onChangeMethod(option.value)}
-              disabled={paying}
+              disabled={paying || failure?.restart}
               testID={`PaymentMethod-${option.value}`}
             />
           ))}
         </View>
       </Panel>
 
-      {failed ? (
+      {failure ? (
         <View style={styles.error} role="alert" accessibilityLiveRegion="polite">
-          <Text style={styles.errorText}>
-            The payment didn’t go through and you haven’t been charged. Please try again.
-          </Text>
+          <Text style={styles.errorText}>{failure.message}</Text>
         </View>
       ) : null}
 

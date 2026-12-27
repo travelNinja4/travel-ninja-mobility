@@ -2,7 +2,9 @@
  * Booking step 2: lead traveler contact details, guest names and special requests
  *
  * Errors appear only after the first Continue attempt, then update live as the
- * user fixes them. On tablets and desktop, short fields pair up side by side.
+ * user fixes them. Owns the in-flight state of Continue, so the button shows a
+ * spinner and the form is locked while the seats are being held. On tablets and
+ * desktop, short fields pair up side by side.
  *
  * @example
  * ```tsx
@@ -18,7 +20,7 @@
  *   onChangeGuest={updateGuest}
  *   onChangeSpecialRequests={setNotes}
  *   onBack={router.back}
- *   onContinue={goToPayment}
+ *   onContinue={holdSeats}
  * />
  * ```
  */
@@ -32,9 +34,11 @@ import Panel from "@/components/Panel";
 import PhoneInput from "@/components/PhoneInput";
 import SegmentedControl from "@/components/SegmentedControl";
 import TextField from "@/components/TextField";
+import { genderOptions } from "@/constants/genderOptions";
 import { layout } from "@/constants/navigation";
 import { phoneCountry } from "@/constants/phoneCountry";
 import type { AgeGroup, Guest, LeadTraveler } from "@/store/booking";
+import { errorMessage } from "@/utils/errorMessage";
 import { formatInr } from "@/utils/formatInr";
 import { hasTravelerErrors, validateTravelers } from "@/utils/travelerValidation";
 import { useWindowWidth } from "@/utils/useWindowWidth";
@@ -62,8 +66,8 @@ interface TravelerDetailsProps {
   onChangeGuest: (index: number, patch: Partial<Guest>) => void;
   onChangeSpecialRequests: (text: string) => void;
   onBack: () => void;
-  /** Called only when every field is valid. */
-  onContinue: () => void;
+  /** Called only when every field is valid. Reject with a user-facing message to show it. */
+  onContinue: () => void | Promise<void>;
 }
 
 /** Two fields side by side on wide screens, stacked on phones. */
@@ -86,17 +90,29 @@ export default function TravelerDetails({
   const width = useWindowWidth();
   const wide = width >= layout.tabletMinWidth;
   const [showErrors, setShowErrors] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [submitError, setSubmitError] = useState<string>();
 
   const errors = validateTravelers(lead, guests, phoneCountry);
   const invalid = hasTravelerErrors(errors);
+  const banner = showErrors && invalid ? "Check the highlighted details to continue." : submitError;
   const visible = showErrors ? errors : { lead: {}, guests: [] };
 
-  const submit = () => {
+  const submit = async () => {
+    if (pending) return;
+    setSubmitError(undefined);
     if (invalid) {
       setShowErrors(true);
       return;
     }
-    onContinue();
+    setPending(true);
+    try {
+      await onContinue();
+    } catch (error) {
+      setSubmitError(errorMessage(error));
+    } finally {
+      setPending(false);
+    }
   };
 
   return (
@@ -110,14 +126,15 @@ export default function TravelerDetails({
           summaryLabel={`${seats} ${seats === 1 ? "seat" : "seats"}`}
           summaryValue={formatInr(total)}
           label="Continue to pay"
-          onPress={submit}
-          accessibilityHint="Checks the details and continues to payment"
+          onPress={() => void submit()}
+          loading={pending}
+          accessibilityHint="Holds your seats and continues to payment"
         />
       }
     >
-      {showErrors && invalid ? (
+      {banner ? (
         <View style={styles.errorBanner} role="alert" accessibilityLiveRegion="polite">
-          <Text style={styles.errorBannerText}>Check the highlighted details to continue.</Text>
+          <Text style={styles.errorBannerText}>{banner}</Text>
         </View>
       ) : null}
 
@@ -127,6 +144,7 @@ export default function TravelerDetails({
           value={lead.name}
           onChangeText={(name) => onChangeLead({ name })}
           error={visible.lead.name}
+          editable={!pending}
           placeholder="As on your ID"
           autoComplete="name"
           textContentType="name"
@@ -141,6 +159,7 @@ export default function TravelerDetails({
               value={lead.email}
               onChangeText={(email) => onChangeLead({ email: email.trim() })}
               error={visible.lead.email}
+              editable={!pending}
               placeholder="you@example.com"
               keyboardType="email-address"
               inputMode="email"
@@ -159,6 +178,7 @@ export default function TravelerDetails({
               value={lead.phone}
               onChangeText={(phone) => onChangeLead({ phone })}
               error={visible.lead.phone}
+              editable={!pending}
               testID="LeadPhone"
             />
           </View>
@@ -174,6 +194,7 @@ export default function TravelerDetails({
                 value={guest.name}
                 onChangeText={(name) => onChangeGuest(i, { name })}
                 error={visible.guests[i]?.name}
+                editable={!pending}
                 placeholder="Full name"
                 autoComplete="off"
                 autoCapitalize="words"
@@ -186,16 +207,29 @@ export default function TravelerDetails({
                 options={AGE_GROUPS}
                 value={guest.ageGroup}
                 onChange={(ageGroup) => onChangeGuest(i, { ageGroup })}
+                disabled={pending}
                 testID={`GuestAge-${i + 2}`}
               />
             </View>
           </FieldRow>
+          {guest.ageGroup === "adult" ? (
+            <SegmentedControl
+              label="Gender"
+              options={genderOptions}
+              value={guest.gender ?? null}
+              onChange={(gender) => onChangeGuest(i, { gender })}
+              error={visible.guests[i]?.gender}
+              disabled={pending}
+              testID={`GuestGender-${i + 2}`}
+            />
+          ) : null}
         </Panel>
       ))}
 
       <TextField
         label="Special requests"
         value={specialRequests}
+        editable={!pending}
         onChangeText={onChangeSpecialRequests}
         placeholder="Meals, accessibility, rooming…"
         multiline

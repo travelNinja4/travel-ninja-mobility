@@ -2,6 +2,8 @@ import { act, fireEvent, render as rtlRender, screen } from "@testing-library/re
 import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { ApiError } from "@/utils/apiClient";
+
 import Payment from "./Payment";
 
 // Reads safe-area insets; give the provider fixed metrics so it renders synchronously.
@@ -22,6 +24,7 @@ describe("Payment", () => {
     onChangeMethod: jest.fn(),
     onBack: jest.fn(),
     onPay: jest.fn(),
+    onRestart: jest.fn(),
   };
 
   beforeEach(() => {
@@ -63,7 +66,9 @@ describe("Payment", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Pay ₹25,000" }));
     expect(screen.getByTestId("PaymentFooter-button-spinner")).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId("PaymentFooter-button"));
+    await fireEvent.press(screen.getByRole("button", { name: "Back" }));
     expect(onPay).toHaveBeenCalledTimes(1);
+    expect(baseProps.onBack).not.toHaveBeenCalled();
 
     await act(async () => finish());
     expect(screen.queryByTestId("PaymentFooter-button-spinner")).not.toBeOnTheScreen();
@@ -71,12 +76,30 @@ describe("Payment", () => {
 
   /**
    * @test
-   * A failed payment shows a retry message.
+   * A failed payment shows why and can be tried again.
    */
   it("shows an error when payment fails", async () => {
-    const onPay = jest.fn().mockRejectedValue(new Error("declined"));
+    const onPay = jest
+      .fn()
+      .mockRejectedValue(new ApiError("Payments are off", 503, "PAYMENTS_UNAVAILABLE"));
     await render(<Payment {...baseProps} onPay={onPay} />);
     await fireEvent.press(screen.getByRole("button", { name: "Pay ₹25,000" }));
-    expect(await screen.findByText(/didn’t go through/)).toBeOnTheScreen();
+    expect(await screen.findByText("Payments are off")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Pay ₹25,000" }));
+    expect(onPay).toHaveBeenCalledTimes(2);
+  });
+
+  /**
+   * @test
+   * Once the seats are released, the only way on is back to the tour.
+   */
+  it("goes back to the tour when the hold has expired", async () => {
+    const onPay = jest.fn().mockRejectedValue(new ApiError("Released", 409, "BOOKING_EXPIRED"));
+    await render(<Payment {...baseProps} onPay={onPay} />);
+    await fireEvent.press(screen.getByRole("button", { name: "Pay ₹25,000" }));
+    expect(await screen.findByText("Released")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: /^Pay/ })).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Back to tour" }));
+    expect(baseProps.onRestart).toHaveBeenCalledTimes(1);
   });
 });

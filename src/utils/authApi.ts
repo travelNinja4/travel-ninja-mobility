@@ -7,7 +7,8 @@
  *
  */
 
-import { ApiError, apiRequest } from "@/utils/apiClient";
+import { apiRequest } from "@/utils/apiClient";
+import { withFriendlyMessage } from "@/utils/errorMessage";
 
 export interface SessionUser {
   user_id: number;
@@ -66,26 +67,6 @@ const REGISTER_ERRORS: Record<string, string> = {
   INVALID_SIGNUP_TOKEN: "Your verification has expired. Please verify your number again.",
   ACCOUNT_EXISTS: "This number already has an account. Please log in instead.",
   EMAIL_EXISTS: "Another account already uses this email.",
-};
-
-/** `invalidBody` replaces a 422's raw validator text, which isn't meant for users. */
-const withFriendlyMessage = async <T>(
-  request: Promise<T>,
-  messages: Record<string, string>,
-  invalidBody: string,
-): Promise<T> => {
-  try {
-    return await request;
-  } catch (error) {
-    if (error instanceof ApiError) {
-      const friendly =
-        (error.code && messages[error.code]) || (error.status === 422 ? invalidBody : undefined);
-      if (friendly) {
-        throw new ApiError(friendly, error.status, error.code, error.retryAfter);
-      }
-    }
-    throw error;
-  }
 };
 
 /**

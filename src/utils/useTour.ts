@@ -5,11 +5,10 @@
 
 import { useEffect } from "react";
 
-import { findMockTour } from "@/constants/mockTours";
 import { useToursStore } from "@/store/tours";
 import type { Tour, TourSummary } from "@/utils/toursApi";
 
-/** API ids are numbers. The sample trips still point at sample tours, whose ids are words. */
+/** API ids are numbers. Tours saved in early versions, or a mistyped link, can have words. */
 export const isApiTourId = (id: string) => /^\d+$/.test(id);
 
 export interface TourResult {
@@ -35,11 +34,7 @@ export const useTour = (id: string): TourResult => {
 
   const retry = () => void load(id);
 
-  // TODO: drop the sample tours once trips come from the bookings API.
-  if (!fromApi) {
-    const tour = findMockTour(id);
-    return { tour, notFound: !tour, retry };
-  }
+  if (!fromApi) return { notFound: true, retry };
   return {
     tour: loaded,
     preview,

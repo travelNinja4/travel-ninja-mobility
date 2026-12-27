@@ -1,7 +1,7 @@
 /**
  * Sort bookings into upcoming, past and cancelled trips
  *
- * - Cancelled: the booking was cancelled, whatever its dates.
+ * - Cancelled: the booking was cancelled or never paid, whatever its dates.
  * - Past: marked completed, or the trip has already ended.
  * - Upcoming: everything else, including trips under way today.
  *
@@ -28,7 +28,7 @@ export const localIsoDate = (date: Date = new Date()): string => {
 };
 
 export const tripFilterOf = (booking: Booking, todayIso: string): TripFilter => {
-  if (booking.status === "cancelled") return "cancelled";
+  if (booking.status === "cancelled" || booking.status === "expired") return "cancelled";
   if (booking.status === "completed" || booking.returnDate < todayIso) return "past";
   return "upcoming";
 };

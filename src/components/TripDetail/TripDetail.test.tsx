@@ -29,6 +29,7 @@ describe("TripDetail", () => {
     onTourInfo: jest.fn(),
     onRequestCancellation: jest.fn(),
     onBookAgain: jest.fn(),
+    onRefresh: jest.fn(),
     today: TODAY,
   };
 
@@ -91,15 +92,48 @@ describe("TripDetail", () => {
   /**
    * @test
    * Past trips have no actions. This one also has no traveler details, so it
-   * falls back to a seat count and skips the travelers panel.
+   * skips the travelers panel.
    */
   it("shows no actions for a past trip", async () => {
     const past = mockBookings.find((b) => b.reference === "TN-2026-1018") as Booking;
     await render(<TripDetail {...baseProps} trip={tripFor(past)} />);
-    expect(screen.getByText("1 seat")).toBeOnTheScreen();
+    expect(screen.getByText("1 adult")).toBeOnTheScreen();
     expect(screen.getByText(/This trip has ended/)).toBeOnTheScreen();
     expect(screen.queryByTestId("TripDetailTravelers")).not.toBeOnTheScreen();
     expect(screen.queryByRole("button")).not.toBeOnTheScreen();
+  });
+
+  /**
+   * @test
+   * Payment follows the booking, and an unpaid one isn't waiting for the agency.
+   */
+  it("shows the payment status", async () => {
+    const trip = tripFor({ ...confirmed, status: "pending", paymentStatus: "unpaid" });
+    await render(<TripDetail {...baseProps} trip={trip} />);
+    expect(screen.getByText("Not paid")).toBeOnTheScreen();
+    expect(screen.getByText("This booking is waiting for payment.")).toBeOnTheScreen();
+  });
+
+  /**
+   * @test
+   * An expired booking says why and can be booked again.
+   */
+  it("explains an expired booking", async () => {
+    await render(<TripDetail {...baseProps} trip={tripFor({ ...confirmed, status: "expired" })} />);
+    expect(screen.getByText(/wasn’t paid in time/)).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Book again" })).toBeOnTheScreen();
+  });
+
+  /**
+   * @test
+   * A failed refresh keeps the saved details up and says they may be old.
+   */
+  it("keeps the details when a refresh fails", async () => {
+    await render(<TripDetail {...baseProps} refreshError="You're offline." />);
+    expect(
+      screen.getByText(/^You're offline\. These details may be out of date/),
+    ).toBeOnTheScreen();
+    expect(screen.getByText("Sneha Krishnan")).toBeOnTheScreen();
   });
 
   /**
@@ -115,14 +149,11 @@ describe("TripDetail", () => {
 
 describe("travelerSummary", () => {
   it.each([
-    [{ seats: 2, guests: [{ name: "A", ageGroup: "adult" }] }, "2 adults"],
-    [{ seats: 2, guests: [{ name: "A", ageGroup: "child" }] }, "1 adult, 1 child"],
-    [{ seats: 1, guests: [] }, "1 adult"],
-    [{ seats: 3, guests: undefined }, "3 seats"],
-  ] as const)("summarises %j as %p", (fields, expected) => {
-    expect(
-      travelerSummary({ ...confirmed, ...fields, guests: fields.guests && [...fields.guests] }),
-    ).toBe(expected);
+    [{ adults: 2, children: 0 }, "2 adults"],
+    [{ adults: 1, children: 1 }, "1 adult, 1 child"],
+    [{ adults: 1, children: 2 }, "1 adult, 2 children"],
+  ])("summarises %j as %p", (fields, expected) => {
+    expect(travelerSummary({ ...confirmed, ...fields })).toBe(expected);
   });
 });
 
