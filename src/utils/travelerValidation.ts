@@ -10,7 +10,7 @@ import { isValidPhoneNumber } from "@/utils/phoneNumber";
 export interface TravelerErrors {
   lead: Partial<Record<keyof LeadTraveler, string>>;
   /** Same order as the guests passed in; an empty object means that guest is fine. */
-  guests: { name?: string }[];
+  guests: { name?: string; gender?: string }[];
 }
 
 // Deliberately loose: one @, a dot in the domain, no spaces. The agency confirms by email anyway.
@@ -33,11 +33,15 @@ export const validateTravelers = (
   }
 
   guests.forEach((guest, i) => {
-    if (!guest.name.trim()) errors.guests[i] = { name: `Enter guest ${i + 2}'s full name` };
+    if (!guest.name.trim()) errors.guests[i].name = `Enter guest ${i + 2}'s full name`;
+    if (guest.ageGroup === "adult" && !guest.gender) {
+      errors.guests[i].gender = `Select guest ${i + 2}'s gender`;
+    }
   });
 
   return errors;
 };
 
 export const hasTravelerErrors = (errors: TravelerErrors): boolean =>
-  Object.keys(errors.lead).length > 0 || errors.guests.some((guest) => !!guest.name);
+  Object.keys(errors.lead).length > 0 ||
+  errors.guests.some((guest) => Object.keys(guest).length > 0);

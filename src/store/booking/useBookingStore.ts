@@ -1,5 +1,5 @@
 /**
- * Seat count, traveler details, payment method and confirmation for the tour being booked
+ * Seat count, traveler details, seat hold, payment method and confirmation for the tour being booked
  *
  * Shared by the four booking steps so each screen reads and writes the same
  * draft. In memory only: a cold start or web refresh begins a new booking.
@@ -18,6 +18,7 @@ const initialState = {
   guests: [],
   specialRequests: "",
   paymentMethod: "upi",
+  hold: null,
   confirmation: null,
 } satisfies Partial<BookingState>;
 
@@ -39,7 +40,7 @@ export const useBookingStore = create<BookingState>((set, get) => ({
         needed <= guests.length
           ? guests.slice(0, needed)
           : [...guests, ...Array.from({ length: needed - guests.length }, () => emptyGuest)];
-      return { seats: count, guests: resized };
+      return { seats: count, guests: resized, hold: null };
     }),
 
   updateLead: (patch) => set(({ lead }) => ({ lead: { ...lead, ...patch } })),
@@ -52,6 +53,8 @@ export const useBookingStore = create<BookingState>((set, get) => ({
   setSpecialRequests: (specialRequests) => set({ specialRequests }),
 
   setPaymentMethod: (paymentMethod) => set({ paymentMethod }),
+
+  setHold: (hold) => set({ hold }),
 
   confirmBooking: (confirmation) => set({ confirmation }),
 

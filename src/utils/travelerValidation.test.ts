@@ -16,7 +16,11 @@ describe("travelerValidation", () => {
   });
 
   it("passes complete details", () => {
-    const errors = validateTravelers(lead, [{ name: "Arun", ageGroup: "adult" }], phoneCountry);
+    const errors = validateTravelers(
+      lead,
+      [{ name: "Arun", ageGroup: "adult", gender: "male" }],
+      phoneCountry,
+    );
     expect(hasTravelerErrors(errors)).toBe(false);
   });
 
@@ -34,7 +38,10 @@ describe("travelerValidation", () => {
       email: "Enter a valid email address",
       phone: "Enter a valid 10-digit mobile number",
     });
-    expect(errors.guests).toEqual([{}, { name: "Enter guest 3's full name" }]);
+    expect(errors.guests).toEqual([
+      { gender: "Select guest 2's gender" },
+      { name: "Enter guest 3's full name" },
+    ]);
     expect(hasTravelerErrors(errors)).toBe(true);
   });
 

@@ -73,6 +73,18 @@ describe("SelectSeats", () => {
 
   /**
    * @test
+   * Seats taken by others since picking block Continue until the count is lowered.
+   */
+  it("asks for fewer seats when some were taken", async () => {
+    await render(<SelectSeats {...baseProps} seats={4} tour={{ ...tour, seatsLeft: 2 }} />);
+    expect(screen.getByText(/Only 2 seats left/)).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    await fireEvent.press(screen.getByRole("button", { name: "Fewer seats" }));
+    expect(baseProps.onChangeSeats).toHaveBeenCalledWith(3);
+  });
+
+  /**
+   * @test
    * A sold-out tour hides the stepper and disables Continue.
    */
   it("handles a sold-out tour", async () => {

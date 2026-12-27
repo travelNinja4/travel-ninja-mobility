@@ -44,13 +44,22 @@ export class ApiError extends Error {
   readonly code?: string;
   /** Seconds to wait before trying again, when the API says. */
   readonly retryAfter?: number;
+  /** Extra facts about the error, e.g. `{ seatsLeft: 2 }`. Unchecked, so narrow before use. */
+  readonly details?: Record<string, unknown>;
 
-  constructor(message: string, status: number, code?: string, retryAfter?: number) {
+  constructor(
+    message: string,
+    status: number,
+    code?: string,
+    retryAfter?: number,
+    details?: Record<string, unknown>,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.retryAfter = retryAfter;
+    this.details = details;
   }
 }
 
@@ -73,7 +82,7 @@ export interface ApiRequestOptions {
 type ErrorFields = {
   message?: unknown;
   error_code?: unknown;
-  details?: { retryAfter?: unknown } | null;
+  details?: Record<string, unknown> | null;
 };
 type ErrorBody = ErrorFields & { detail?: unknown };
 
@@ -82,7 +91,7 @@ const asString = (value: unknown): string | undefined =>
 
 const parseErrorBody = (
   body: unknown,
-): { code?: string; message?: string; retryAfter?: number } => {
+): Partial<Pick<ApiError, "code" | "message" | "retryAfter" | "details">> => {
   if (!body || typeof body !== "object") return {};
   const { detail, ...top } = body as ErrorBody;
 
@@ -97,6 +106,7 @@ const parseErrorBody = (
     code: asString(fields.error_code),
     message: asString(fields.message),
     retryAfter: typeof retryAfter === "number" ? retryAfter : undefined,
+    details: fields.details ?? undefined,
   };
 };
 
@@ -151,12 +161,13 @@ export const apiRequest = async <T = null>(
 
   const json = await readJson(response);
   if (!response.ok) {
-    const { code, message, retryAfter } = parseErrorBody(json);
+    const { code, message, retryAfter, details } = parseErrorBody(json);
     throw new ApiError(
       message ?? "Something went wrong. Please try again.",
       response.status,
       code,
       retryAfter,
+      details,
     );
   }
   return (json as ApiEnvelope<T> | undefined)?.data as T;

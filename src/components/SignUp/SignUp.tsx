@@ -26,20 +26,16 @@ import Button from "@/components/Button";
 import Panel from "@/components/Panel";
 import SegmentedControl from "@/components/SegmentedControl";
 import TextField from "@/components/TextField";
+import { genderOptions } from "@/constants/genderOptions";
 import { layout } from "@/constants/navigation";
 import { tokens } from "@/constants/tokens";
 import { ApiError } from "@/utils/apiClient";
-import type { Gender, SignupDetails } from "@/utils/authApi";
+import type { SignupDetails } from "@/utils/authApi";
 import { errorMessage } from "@/utils/errorMessage";
 import { type SignupForm, signupLimits, validateSignup } from "@/utils/signupValidation";
 import { useWindowWidth } from "@/utils/useWindowWidth";
 
 import { styles } from "./SignUp.styles";
-
-const GENDERS = [
-  { value: "female", label: "Female" },
-  { value: "male", label: "Male" },
-] as const satisfies readonly { value: Gender; label: string }[];
 
 const EMPTY_FORM: SignupForm = { fullName: "", email: "", gender: null, city: "" };
 
@@ -186,7 +182,7 @@ export default function SignUp({ phoneNumber, onSubmit, onRestart }: SignUpProps
             {pair(
               <SegmentedControl
                 label="Gender"
-                options={GENDERS}
+                options={genderOptions}
                 value={form.gender}
                 onChange={(gender) => update({ gender })}
                 error={errors.gender}

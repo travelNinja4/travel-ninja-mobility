@@ -1,5 +1,5 @@
 /**
- * Sample tours behind the sample trips, until trips come from the bookings API
+ * Sample tours for tests
  *
  * Fields mirror what an agency fills in on the agency dashboard's tour form
  * (basics, cover & gallery, itinerary, inclusions & policy, schedule & pricing),

@@ -24,7 +24,14 @@ const trips = mockBookings.map((booking) => ({
 const TODAY = "2026-12-10";
 
 describe("Trips", () => {
-  const baseProps = { trips, onTripPress: jest.fn(), onExplore: jest.fn(), today: TODAY };
+  const baseProps = {
+    trips,
+    onRefresh: jest.fn(),
+    onRetry: jest.fn(),
+    onTripPress: jest.fn(),
+    onExplore: jest.fn(),
+    today: TODAY,
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -73,6 +80,38 @@ describe("Trips", () => {
     await render(<Trips {...baseProps} />);
     await fireEvent.press(screen.getByTestId("TripCard-TN-2027-1042"));
     expect(baseProps.onTripPress).toHaveBeenCalledWith(trips[0]);
+  });
+
+  /**
+   * @test
+   * Until the list arrives there are no counts, and nothing claims there are no trips.
+   */
+  it("shows a spinner while loading", async () => {
+    await render(<Trips {...baseProps} trips={[]} loading />);
+    expect(screen.getByLabelText("Loading your trips")).toBeOnTheScreen();
+    expect(screen.getByRole("tab", { name: "Upcoming" })).toBeOnTheScreen();
+    expect(screen.queryByTestId("TripsEmpty")).not.toBeOnTheScreen();
+  });
+
+  /**
+   * @test
+   * A failed first load can be retried; a failed refresh keeps the trips up.
+   */
+  it("shows a failed load", async () => {
+    const { rerender } = await render(
+      <Trips {...baseProps} trips={[]} loading error="You're offline." />,
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    expect(baseProps.onRetry).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("TripsEmpty")).not.toBeOnTheScreen();
+
+    await rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <Trips {...baseProps} error="You're offline." />
+      </SafeAreaProvider>,
+    );
+    expect(screen.getByText("You're offline.")).toBeOnTheScreen();
+    expect(screen.getByTestId("TripCard-TN-2027-1042")).toBeOnTheScreen();
   });
 
   /**

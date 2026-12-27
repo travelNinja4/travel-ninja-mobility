@@ -55,6 +55,8 @@ export default function SelectSeats({
 }: SelectSeatsProps) {
   const soldOut = tour.seatsLeft <= 0;
   const maxSeats = Math.min(tour.seatsLeft, MAX_SEATS_PER_BOOKING);
+  // The seats went to someone else after they were picked.
+  const tooMany = !soldOut && seats > maxSeats;
   const total = tour.price * seats;
   const available = `${tour.seatsLeft} ${tour.seatsLeft === 1 ? "seat" : "seats"} available`;
 
@@ -70,7 +72,7 @@ export default function SelectSeats({
           summaryValue={soldOut ? undefined : formatInr(total)}
           label={soldOut ? "Sold out" : "Continue"}
           onPress={onContinue}
-          disabled={soldOut}
+          disabled={soldOut || tooMany}
           accessibilityHint="Continues to traveler details"
         />
       }
@@ -83,6 +85,17 @@ export default function SelectSeats({
             {soldOut ? "No seats left" : available}
           </Text>
         </View>
+
+        {tooMany ? (
+          <Text
+            style={[styles.muted, styles.soldOut]}
+            role="alert"
+            accessibilityLiveRegion="polite"
+          >
+            Only {maxSeats} {maxSeats === 1 ? "seat" : "seats"} left. Choose fewer seats to
+            continue.
+          </Text>
+        ) : null}
 
         <View style={styles.row}>
           <View style={styles.grow}>
