@@ -13,17 +13,27 @@
  * ```tsx
  * import Trips from "@/components/Trips";
  *
- * <Trips trips={trips} onTripPress={openTrip} onExplore={goExplore} />
+ * <Trips
+ *   trips={trips}
+ *   loading={!loaded}
+ *   error={error}
+ *   refreshing={refreshing}
+ *   onRefresh={refresh}
+ *   onRetry={reload}
+ *   onTripPress={openTrip}
+ *   onExplore={goExplore}
+ * />
  * ```
  */
 
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { FlatList, type ListRenderItem, Text, View } from "react-native";
+import { FlatList, type ListRenderItem, RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Button from "@/components/Button";
 import FilterChips from "@/components/FilterChips";
+import LoadStatus from "@/components/LoadStatus";
 import TripCard from "@/components/TripCard";
 import { layout } from "@/constants/navigation";
 import { tokens } from "@/constants/tokens";
@@ -75,6 +85,13 @@ const EMPTY_STATES: Record<
 interface TripsProps {
   /** Every booking, in any order; the screen groups and sorts them. */
   trips: readonly Trip[];
+  /** The whole list hasn't arrived yet; `trips` may hold some already. */
+  loading?: boolean;
+  /** Why the list couldn't be loaded or refreshed. */
+  error?: string | null;
+  refreshing?: boolean;
+  onRefresh: () => void;
+  onRetry: () => void;
   onTripPress: (trip: Trip) => void;
   /** Empty-state call to action on the Upcoming filter. */
   onExplore: () => void;
@@ -107,7 +124,17 @@ function EmptyState({ filter, onExplore }: { filter: TripFilter; onExplore: () =
   );
 }
 
-export default function Trips({ trips, onTripPress, onExplore, today }: TripsProps) {
+export default function Trips({
+  trips,
+  loading = false,
+  error,
+  refreshing = false,
+  onRefresh,
+  onRetry,
+  onTripPress,
+  onExplore,
+  today,
+}: TripsProps) {
   const width = useWindowWidth();
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<Trip>>(null);
@@ -126,9 +153,10 @@ export default function Trips({ trips, onTripPress, onExplore, today }: TripsPro
       TRIP_FILTERS.map((value) => ({
         value,
         label: FILTER_LABELS[value],
-        count: groups[value].length,
+        // Not known until every booking is here.
+        count: loading ? undefined : groups[value].length,
       })),
-    [groups],
+    [groups, loading],
   );
 
   const changeFilter = useCallback((next: TripFilter) => {
@@ -150,6 +178,7 @@ export default function Trips({ trips, onTripPress, onExplore, today }: TripsPro
   );
 
   const isEmpty = visible.length === 0;
+  const status = <LoadStatus label="Loading your trips" error={error} onRetry={onRetry} />;
   const frame = { maxWidth, paddingHorizontal };
 
   return (
@@ -178,10 +207,20 @@ export default function Trips({ trips, onTripPress, onExplore, today }: TripsPro
         // numColumns can't change on a mounted FlatList; remount when the grid reflows.
         key={columns}
         data={visible}
-        keyExtractor={(trip) => trip.booking.reference}
+        keyExtractor={(trip) => String(trip.booking.id)}
         numColumns={columns}
         renderItem={renderItem}
-        ListEmptyComponent={<EmptyState filter={filter} onExplore={onExplore} />}
+        ListHeaderComponent={error && !loading ? status : undefined}
+        ListEmptyComponent={loading ? status : <EmptyState filter={filter} onExplore={onExplore} />}
+        ListFooterComponent={loading && !isEmpty ? status : undefined}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={tokens["color-brand"]}
+            colors={[tokens["color-brand"]]}
+          />
+        }
         columnWrapperStyle={columns > 1 ? { gap } : undefined}
         contentContainerStyle={[
           styles.content,

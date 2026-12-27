@@ -1,4 +1,4 @@
-import { fireEvent, render as rtlRender, screen } from "@testing-library/react-native";
+import { act, fireEvent, render as rtlRender, screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -19,7 +19,7 @@ const validLead: LeadTraveler = {
   email: "sneha.k@example.com",
   phone: "9811122334",
 };
-const validGuests: Guest[] = [{ name: "Arun Krishnan", ageGroup: "adult" }];
+const validGuests: Guest[] = [{ name: "Arun Krishnan", ageGroup: "adult", gender: "male" }];
 
 describe("TravelerDetails", () => {
   /** Base props for TravelerDetails **/
@@ -83,6 +83,7 @@ describe("TravelerDetails", () => {
     expect(screen.getByText("Enter a valid email address")).toBeOnTheScreen();
     expect(screen.getByText("Enter a valid 10-digit mobile number")).toBeOnTheScreen();
     expect(screen.getByText("Enter guest 2's full name")).toBeOnTheScreen();
+    expect(screen.getByText("Select guest 2's gender")).toBeOnTheScreen();
   });
 
   /**
@@ -94,11 +95,44 @@ describe("TravelerDetails", () => {
     await fireEvent.changeText(screen.getByTestId("LeadName-input"), "Sneha K");
     expect(baseProps.onChangeLead).toHaveBeenCalledWith({ name: "Sneha K" });
 
+    await fireEvent.press(screen.getByRole("radio", { name: "Female" }));
+    expect(baseProps.onChangeGuest).toHaveBeenCalledWith(0, { gender: "female" });
+
     await fireEvent.press(screen.getByRole("radio", { name: "Child (5–12)" }));
     expect(baseProps.onChangeGuest).toHaveBeenCalledWith(0, { ageGroup: "child" });
 
     await fireEvent.changeText(screen.getByTestId("SpecialRequests-input"), "Vegetarian");
     expect(baseProps.onChangeSpecialRequests).toHaveBeenCalledWith("Vegetarian");
+  });
+
+  /**
+   * @test
+   * Children need no gender, so they aren't asked for one.
+   */
+  it("doesn't ask for a child's gender", async () => {
+    await render(<TravelerDetails {...baseProps} guests={[{ name: "Diya", ageGroup: "child" }]} />);
+    expect(screen.queryByTestId("GuestGender-2")).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Continue to pay" }));
+    expect(baseProps.onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * @test
+   * One request at a time, with the form locked, and its error shown.
+   */
+  it("locks while continuing and shows a failure", async () => {
+    let fail = (_error: Error) => {};
+    const onContinue = jest.fn(() => new Promise<void>((_, reject) => (fail = reject)));
+    await render(<TravelerDetails {...baseProps} onContinue={onContinue} />);
+
+    await fireEvent.press(screen.getByRole("button", { name: "Continue to pay" }));
+    await fireEvent.press(screen.getByTestId("BookingFooterTest-button"));
+    expect(onContinue).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("LeadName-input")).toBeDisabled();
+
+    await act(async () => fail(new Error("This tour is no longer available.")));
+    expect(screen.getByText("This tour is no longer available.")).toBeOnTheScreen();
+    expect(screen.getByTestId("LeadName-input")).toBeEnabled();
   });
 
   /**

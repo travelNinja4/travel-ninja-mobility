@@ -1,57 +1,106 @@
 /**
- * Bookings the traveler has made, persisted on the device
+ * The customer's bookings, shared by My trips, trip details and the booking confirmation
  *
- * Filled by the payment step so a confirmed booking shows up under My trips
- * straight away and survives restarts and web refreshes. Persisted the same
- * way as favourites (see useFavoritesStore): `localStorage` everywhere, with
- * manual hydration after the first render so server-rendered web pages match.
- *
- * TODO: replace with the traveler's bookings from the bookings API.
+ * In memory only: these are personal details, and the API has the current ones.
+ * The session store resets it whenever the session ends.
  */
 
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
 
+import { fetchBookings } from "@/utils/bookingsApi";
 import { getDeviceStorage } from "@/utils/deviceStorage";
+import { errorMessage } from "@/utils/errorMessage";
 
-import type { TripsState } from "./types";
+import type { Booking, TripsState } from "./types";
 
-const STORAGE_KEY = "travelninja.trips";
+/** Going back and forth between the list and a trip shouldn't fetch the list each time. */
+const FRESH_MS = 60_000;
 
 const initialState = {
   bookings: [],
+  loaded: false,
+  error: null,
 } satisfies Partial<TripsState>;
 
-export const useTripsStore = create<TripsState>()(
-  persist(
-    (set) => ({
-      ...initialState,
+let inFlight: Promise<void> | null = null;
+let loadedAt = 0;
 
-      addBooking: (booking) =>
-        set(({ bookings }) => ({
-          bookings: [booking, ...bookings.filter((b) => b.reference !== booking.reference)],
-        })),
+/** Keeps what the newer copy doesn't have, such as the travelers when it comes from the list. */
+const merge = (saved: Booking | undefined, update: Booking): Booking => {
+  if (!saved) return update;
+  // TODO: drop once cancelling goes through the API, which until then still says "confirmed".
+  if (saved.cancelledAt && update.status !== "cancelled") return saved;
+  const cancellationPolicy = update.tour.cancellationPolicy ?? saved.tour.cancellationPolicy;
+  return { ...saved, ...update, tour: { ...update.tour, cancellationPolicy } };
+};
 
-      // TODO: send the cancellation request to the bookings API.
-      cancelBooking: (booking) =>
+export const useTripsStore = create<TripsState>((set, get) => ({
+  ...initialState,
+
+  load: async () => {
+    if (get().loaded && Date.now() - loadedAt < FRESH_MS) return;
+    await get().reload();
+  },
+
+  reload: () => {
+    if (inFlight) return inFlight;
+    set({ error: null });
+
+    // Ignored after a reset, or once a new booking has made the answer out of date.
+    const request: Promise<void> = fetchBookings().then(
+      (latest) => {
+        if (inFlight !== request) return;
+        inFlight = null;
+        loadedAt = Date.now();
         set(({ bookings }) => {
-          const cancelled = { ...booking, status: "cancelled" as const, cancelledAt: Date.now() };
-          const index = bookings.findIndex((b) => b.reference === booking.reference);
-          if (index === -1) return { bookings: [cancelled, ...bookings] };
-          return { bookings: bookings.map((b, i) => (i === index ? cancelled : b)) };
-        }),
+          const saved = new Map(bookings.map((booking) => [booking.id, booking]));
+          return {
+            bookings: latest.map((booking) => merge(saved.get(booking.id), booking)),
+            loaded: true,
+          };
+        });
+      },
+      (error: unknown) => {
+        if (inFlight !== request) return;
+        inFlight = null;
+        set({ error: errorMessage(error) });
+      },
+    );
+    inFlight = request;
+    return request;
+  },
 
-      reset: () => set(initialState),
-    }),
-    {
-      name: STORAGE_KEY,
-      version: 1,
-      storage: createJSONStorage(getDeviceStorage),
-      partialize: ({ bookings }) => ({ bookings }),
-      skipHydration: true,
-    },
-  ),
-);
+  saveBooking: (booking) => {
+    const { bookings } = get();
+    if (bookings.some((saved) => saved.id === booking.id)) {
+      set({
+        bookings: bookings.map((saved) =>
+          saved.id === booking.id ? merge(saved, booking) : saved,
+        ),
+      });
+      return;
+    }
+    inFlight = null;
+    loadedAt = 0;
+    set({ bookings: [booking, ...bookings] });
+  },
 
-/** Loads bookings from storage. Call once, after the first render. */
-export const rehydrateTrips = () => useTripsStore.persist.rehydrate();
+  // TODO: send the cancellation request to the bookings API.
+  cancelBooking: ({ id }) =>
+    set(({ bookings }) => ({
+      bookings: bookings.map((booking) =>
+        booking.id === id
+          ? { ...booking, status: "cancelled" as const, cancelledAt: Date.now() }
+          : booking,
+      ),
+    })),
+
+  reset: () => {
+    inFlight = null;
+    loadedAt = 0;
+    set(initialState);
+  },
+}));
+
+/** Earlier versions kept trips, with travelers' details, on the device. Call after the first render. */
+export const removeSavedTrips = () => getDeviceStorage().removeItem("travelninja.trips");

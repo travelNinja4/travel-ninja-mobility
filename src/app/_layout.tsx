@@ -12,7 +12,7 @@ import { tokens } from "@/constants/tokens";
 import { textStyles } from "@/constants/typography";
 import { rehydrateFavorites } from "@/store/favorites";
 import { useSessionStore } from "@/store/session";
-import { rehydrateTrips } from "@/store/trips";
+import { removeSavedTrips } from "@/store/trips";
 
 const pushedScreenOptions = {
   headerShown: true,
@@ -44,7 +44,7 @@ export default function RootLayout() {
   // After mount, so the web build's first render matches the server HTML.
   useEffect(() => {
     void rehydrateFavorites();
-    void rehydrateTrips();
+    removeSavedTrips();
     void useSessionStore.getState().restore();
   }, []);
 
@@ -79,7 +79,7 @@ export default function RootLayout() {
         {/* Pushed from the header heart and bell; native header gives a back button everywhere. */}
         <Stack.Screen name="favorites" options={{ ...pushedScreenOptions, title: "Saved tours" }} />
         <Stack.Screen
-          name="trips/[reference]"
+          name="trips/[id]"
           options={{ ...pushedScreenOptions, title: "Trip detail" }}
         />
         <Stack.Screen

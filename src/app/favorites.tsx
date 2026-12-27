@@ -2,7 +2,6 @@ import { router } from "expo-router";
 import { useEffect, useMemo } from "react";
 
 import Favorites from "@/components/Favorites";
-import { findMockTour } from "@/constants/mockTours";
 import { useFavoritesStore } from "@/store/favorites";
 import { useToursStore } from "@/store/tours";
 import type { TourSummary } from "@/utils/toursApi";
@@ -33,7 +32,7 @@ export default function FavoritesScreen() {
   let loading = false;
   let error: string | undefined;
   for (const id of ids) {
-    const tour = loaded[id] ?? previews[id] ?? findMockTour(id);
+    const tour = loaded[id] ?? previews[id];
     if (tour) tours.push(tour);
     else if (!isApiTourId(id)) continue;
     else if (!errors[id]) loading = true;
@@ -47,7 +46,7 @@ export default function FavoritesScreen() {
       error={error}
       onRetry={loadAll}
       onTourPress={(tour) => {
-        if (isApiTourId(tour.id)) preload(tour);
+        preload(tour);
         router.push({ pathname: "/tours/[id]", params: { id: tour.id } });
       }}
       onRemove={(tour) => removeFavorite(tour.id)}

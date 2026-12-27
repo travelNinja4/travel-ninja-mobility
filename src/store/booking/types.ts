@@ -1,3 +1,7 @@
+import type { Booking } from "@/store/trips";
+import type { Gender } from "@/utils/authApi";
+import type { SeatHold } from "@/utils/bookingsApi";
+
 export type AgeGroup = "adult" | "child";
 
 export type PaymentMethod = "upi" | "card" | "netbanking";
@@ -12,15 +16,8 @@ export interface LeadTraveler {
 export interface Guest {
   name: string;
   ageGroup: AgeGroup;
-}
-
-export interface BookingConfirmation {
-  reference: string;
-  tourId: string;
-  seats: number;
-  /** Rupees charged. */
-  amount: number;
-  paymentMethod: PaymentMethod;
+  /** Missing until picked. Only adults need one. */
+  gender?: Gender;
 }
 
 export interface BookingState {
@@ -32,18 +29,21 @@ export interface BookingState {
   guests: Guest[];
   specialRequests: string;
   paymentMethod: PaymentMethod;
+  /** The unpaid booking being paid for; null until the server has held the seats. */
+  hold: SeatHold | null;
   /** Set once payment succeeds; drives the confirmation screen. */
-  confirmation: BookingConfirmation | null;
+  confirmation: Booking | null;
 
   /** Starts a fresh booking unless one for this tour is already in progress. */
   startBooking: (tourId: string) => void;
-  /** Also grows or trims the guest list, keeping names already entered. */
+  /** Also grows or trims the guest list, keeping names already entered, and drops the hold. */
   setSeats: (seats: number) => void;
   updateLead: (patch: Partial<LeadTraveler>) => void;
   updateGuest: (index: number, patch: Partial<Guest>) => void;
   setSpecialRequests: (text: string) => void;
   setPaymentMethod: (method: PaymentMethod) => void;
-  confirmBooking: (confirmation: BookingConfirmation) => void;
+  setHold: (hold: SeatHold | null) => void;
+  confirmBooking: (confirmation: Booking) => void;
 
   /** Restores the store to its initial state. */
   reset: () => void;

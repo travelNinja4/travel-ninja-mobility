@@ -71,6 +71,11 @@ export const useToursStore = create<ToursState>((set, get) => ({
     void get().load(tour.id);
   },
 
+  setSeatsLeft: (id, seatsLeft) =>
+    set(({ tours }) =>
+      tours[id] ? { tours: { ...tours, [id]: { ...tours[id], seatsLeft } } } : {},
+    ),
+
   reset: () => {
     inFlight.clear();
     loadedAt.clear();

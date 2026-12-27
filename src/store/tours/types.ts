@@ -21,6 +21,8 @@ export interface ToursState {
   load: (id: string) => Promise<void>;
   /** Call when a card is tapped: remembers it and starts loading before the screen opens. */
   preload: (tour: TourSummary) => void;
+  /** Corrects a loaded tour's free seats when the server reports a newer count. */
+  setSeatsLeft: (id: string, seatsLeft: number) => void;
 
   /** Restores the store to its initial state. */
   reset: () => void;

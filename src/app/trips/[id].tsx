@@ -1,23 +1,19 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo } from "react";
 
+import LoadStatus from "@/components/LoadStatus";
 import ScreenPlaceholder from "@/components/ScreenPlaceholder";
 import TripDetail from "@/components/TripDetail";
 import { useTripsStore } from "@/store/trips";
 import { confirmAction } from "@/utils/confirmAction";
-import { mergeTrips } from "@/utils/mergeTrips";
 import type { Trip } from "@/utils/tripFilter";
+import { useBooking } from "@/utils/useBooking";
 
 export default function TripDetailScreen() {
-  const { reference } = useLocalSearchParams<{ reference: string }>();
-  const bookings = useTripsStore((state) => state.bookings);
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { booking, error, notFound, refreshing, refresh } = useBooking(id);
   const cancelBooking = useTripsStore((state) => state.cancelBooking);
-
-  // Re-derived from the store, so the screen updates as soon as a cancellation lands.
-  const trip = useMemo(
-    () => mergeTrips(bookings).find((t) => t.booking.reference === reference),
-    [bookings, reference],
-  );
+  const trip = useMemo(() => booking && { booking, tour: booking.tour }, [booking]);
 
   const openTour = useCallback(
     (t: Trip) => router.push({ pathname: "/tours/[id]", params: { id: t.tour.id } }),
@@ -46,6 +42,9 @@ export default function TripDetailScreen() {
     [cancelBooking],
   );
 
+  if (!trip && !notFound) {
+    return <LoadStatus label="Loading your trip" error={error} onRetry={() => void refresh()} />;
+  }
   if (!trip) {
     return (
       <>
@@ -65,6 +64,9 @@ export default function TripDetailScreen() {
       onTourInfo={openTour}
       onRequestCancellation={requestCancellation}
       onBookAgain={bookAgain}
+      onRefresh={() => void refresh()}
+      refreshing={refreshing}
+      refreshError={error}
     />
   );
 }

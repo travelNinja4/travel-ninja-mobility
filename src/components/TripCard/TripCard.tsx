@@ -30,6 +30,7 @@ export const bookingStatusDisplay: Record<BookingStatus, { label: string; tone: 
   {
     confirmed: { label: "Confirmed", tone: "success" },
     pending: { label: "Pending", tone: "warning" },
+    expired: { label: "Expired", tone: "neutral" },
     completed: { label: "Completed", tone: "neutral" },
     cancelled: { label: "Cancelled", tone: "danger" },
   };

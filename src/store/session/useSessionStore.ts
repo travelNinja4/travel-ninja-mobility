@@ -81,4 +81,5 @@ setSessionEndedHandler(async () => {
   await clearSession();
   useSessionStore.setState(signedOut);
   useProfileStore.getState().reset();
+  useTripsStore.getState().reset();
 });
