@@ -18,6 +18,8 @@ const ASIDE_WIDTH = 340;
 /** How far the summary card rides up over the hero photo. */
 const SUMMARY_OVERLAP = tokens["space-8"];
 const THUMB_WIDTH = 112;
+// 4:3. A fixed height, because on iOS the thumbnails stay invisible when sized with aspectRatio.
+const THUMB_HEIGHT = 84;
 
 /** Hero height: proportional on phones/tablets, fixed and generous on desktop. */
 export function getHeroHeight(width: number, isWide: boolean) {
@@ -176,7 +178,7 @@ export const styles = StyleSheet.create({
   },
   thumb: {
     width: THUMB_WIDTH,
-    aspectRatio: 4 / 3,
+    height: THUMB_HEIGHT,
     borderRadius: tokens["radius-md"],
     overflow: "hidden",
     backgroundColor: tokens["color-media-placeholder"],
