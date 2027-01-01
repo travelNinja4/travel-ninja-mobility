@@ -40,7 +40,7 @@ import { styles } from "./SignUp.styles";
 const EMPTY_FORM: SignupForm = { fullName: "", email: "", gender: null, city: "" };
 
 /** API errors no edit to the form can fix: the number has to be verified again. */
-const NEEDS_RESTART = ["INVALID_SIGNUP_TOKEN", "ACCOUNT_EXISTS"];
+const NEEDS_RESTART = ["INVALID_SIGNUP_TOKEN", "ACCOUNT_EXISTS", "GOOGLE_ALREADY_LINKED"];
 
 /**
  * Define the props available for the SignUp component.
@@ -48,20 +48,22 @@ const NEEDS_RESTART = ["INVALID_SIGNUP_TOKEN", "ACCOUNT_EXISTS"];
 interface SignUpProps {
   /** The verified number in the API's form, e.g. "+91-9876543210". Shown, not editable. */
   phoneNumber: string;
+  /** Fills the form in at first, e.g. from a Google account. Still editable. */
+  initialDetails?: Partial<Pick<SignupForm, "fullName" | "email">>;
   /** Receives trimmed, valid details. Reject with a user-facing message to show it. */
   onSubmit: (details: SignupDetails) => Promise<void>;
   /** Leaves the form to log in with a number again. */
   onRestart: () => void;
 }
 
-export default function SignUp({ phoneNumber, onSubmit, onRestart }: SignUpProps) {
+export default function SignUp({ phoneNumber, initialDetails, onSubmit, onRestart }: SignUpProps) {
   const insets = useSafeAreaInsets();
   const wide = useWindowWidth() >= layout.tabletMinWidth;
   const nameRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
   const cityRef = useRef<TextInputInstance>(null);
 
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState<SignupForm>({ ...EMPTY_FORM, ...initialDetails });
   const [showErrors, setShowErrors] = useState(false);
   const [pending, setPending] = useState(false);
   const [submitError, setSubmitError] = useState<{ message: string; code?: string }>();

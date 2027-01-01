@@ -16,7 +16,6 @@ export const HERO_MIN_HEIGHT = 260;
 export const HERO_MAX_HEIGHT = 440;
 // Matches the centred form column in the tablet/web design.
 const CONTENT_MAX_WIDTH = 440;
-export const GOOGLE_ICON_SIZE = 20;
 
 export const styles = StyleSheet.create({
   flex: {
@@ -49,9 +48,5 @@ export const styles = StyleSheet.create({
     ...textStyles.muted,
     color: tokens["color-danger"],
     textAlign: "center",
-  },
-  googleIcon: {
-    width: GOOGLE_ICON_SIZE,
-    height: GOOGLE_ICON_SIZE,
   },
 });

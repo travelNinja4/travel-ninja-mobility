@@ -6,6 +6,19 @@ import { ApiError } from "@/utils/apiClient";
 
 import Login from "./Login";
 
+// Stands in for Google's own button and popup: pressing it hands over an ID token.
+jest.mock("@/components/GoogleButton", () => {
+  const { Button } = jest.requireActual("react-native");
+  return function MockGoogleButton({ onIdToken, loading }: Record<string, any>) {
+    return (
+      <Button
+        title={loading ? "Google is loading" : "Continue with Google"}
+        onPress={() => onIdToken("id-token")}
+      />
+    );
+  };
+});
+
 // Login reads safe-area insets; give the provider fixed metrics so it renders synchronously.
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -19,7 +32,8 @@ describe("Login", () => {
   const baseProps = {
     onSendOtp: jest.fn(() => Promise.resolve()),
     onVerifyOtp: jest.fn(() => Promise.resolve()),
-    onContinueWithGoogle: jest.fn<void | Promise<void>, []>(),
+    onGoogleIdToken: jest.fn((_idToken: string) => Promise.resolve()),
+    onCancelGoogle: jest.fn(),
   };
 
   const sendCodeTo = async (digits: string) => {
@@ -126,33 +140,45 @@ describe("Login", () => {
 
   /**
    * @test
-   * While Google sign-in is in flight, a second tap is ignored.
+   * While a Google login is in flight, a second token is ignored.
    */
-  it("calls Google sign-in once while it is pending", async () => {
+  it("logs in with Google once while it is pending", async () => {
     let finish: () => void = () => {};
-    baseProps.onContinueWithGoogle.mockImplementation(
+    baseProps.onGoogleIdToken.mockImplementationOnce(
       () => new Promise<void>((resolve) => (finish = resolve)),
     );
     await render(<Login {...baseProps} />);
 
-    const googleButton = screen.getByRole("button", { name: "Continue with Google" });
-    await fireEvent.press(googleButton);
-    await fireEvent.press(googleButton);
-    expect(baseProps.onContinueWithGoogle).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("LoginGoogle-spinner")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Continue with Google" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Google is loading" }));
+    expect(baseProps.onGoogleIdToken).toHaveBeenCalledTimes(1);
+    expect(baseProps.onGoogleIdToken).toHaveBeenCalledWith("id-token");
 
     await act(async () => finish());
-    expect(screen.queryByTestId("LoginGoogle-spinner")).not.toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeOnTheScreen();
   });
 
   /**
    * @test
-   * A failed Google sign-in shows its message.
+   * A failed Google login shows its message.
    */
   it("shows a Google sign-in error", async () => {
-    baseProps.onContinueWithGoogle.mockRejectedValueOnce(new Error("Not available yet"));
+    baseProps.onGoogleIdToken.mockRejectedValueOnce(new Error("Not available yet"));
     await render(<Login {...baseProps} />);
     await fireEvent.press(screen.getByRole("button", { name: "Continue with Google" }));
     expect(screen.getByText("Not available yet")).toBeOnTheScreen();
+  });
+
+  /**
+   * @test
+   * A new Google account asks for a mobile number, with a way back.
+   */
+  it("asks a new Google account for a mobile number", async () => {
+    await render(<Login {...baseProps} googleAccount={{ email: "asha@gmail.com" }} />);
+    expect(screen.getByText(/asha@gmail.com/)).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Continue with Google" })).not.toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Log in another way" }));
+    expect(baseProps.onCancelGoogle).toHaveBeenCalledTimes(1);
   });
 });

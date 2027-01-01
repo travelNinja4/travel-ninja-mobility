@@ -27,6 +27,7 @@ const signedOut = {
   status: "signedOut",
   user: null,
   signup: null,
+  googleSignup: null,
 } satisfies Partial<SessionState>;
 
 export const useSessionStore = create<SessionState>((set) => ({
@@ -55,9 +56,13 @@ export const useSessionStore = create<SessionState>((set) => ({
 
   cancelSignup: () => set({ signup: null }),
 
+  startGoogleSignup: (googleSignup) => set({ googleSignup }),
+
+  cancelGoogleSignup: () => set({ googleSignup: null }),
+
   signIn: async (session) => {
     await saveSession(session);
-    set({ status: "signedIn", user: session.user, signup: null });
+    set({ status: "signedIn", user: session.user, signup: null, googleSignup: null });
   },
 
   signOut: async () => {

@@ -15,14 +15,14 @@
  *     <Login
  *       onSendOtp={(digits) => sendLoginOtp(toApiPhoneNumber(digits, phoneCountry))}
  *       onVerifyOtp={(digits, code) => verifyLoginOtp(digits, code)}
- *       onContinueWithGoogle={() => signInWithGoogle()}
+ *       onGoogleIdToken={(idToken) => loginWithGoogle(idToken)}
+ *       onCancelGoogle={forgetGoogleAccount}
  *     />
  *   );
  * }
  * ```
  */
 
-import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import { KeyboardAvoidingView, ScrollView, Text, useWindowDimensions, View } from "react-native";
@@ -30,6 +30,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Button from "@/components/Button";
 import Divider from "@/components/Divider";
+import GoogleButton from "@/components/GoogleButton";
 import HeroMedia from "@/components/HeroMedia";
 import OtpModal from "@/components/OtpModal";
 import PhoneInput from "@/components/PhoneInput";
@@ -44,7 +45,6 @@ import { HERO_MAX_HEIGHT, HERO_MIN_HEIGHT, HERO_RATIO, styles } from "./Login.st
 const HERO_IMAGE = {
   uri: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=900&q=80",
 };
-const googleLogo = require("@/assets/images/google-g.svg");
 
 type PendingAction = "phone" | "google" | null;
 
@@ -59,10 +59,21 @@ interface LoginProps {
   onSendOtp: (digits: string) => Promise<void>;
   /** Checks the code for that number; resolve once signed in or moved on to sign-up. */
   onVerifyOtp: (digits: string, code: string) => Promise<void>;
-  onContinueWithGoogle: () => void | Promise<void>;
+  /** Logs in with Google's ID token; resolve once signed in or `googleAccount` is set. */
+  onGoogleIdToken: (idToken: string) => Promise<void>;
+  /** A Google account that still needs a mobile number. Replaces the Google button. */
+  googleAccount?: { email: string | null } | null;
+  /** Goes back to choosing how to log in. */
+  onCancelGoogle: () => void;
 }
 
-export default function Login({ onSendOtp, onVerifyOtp, onContinueWithGoogle }: LoginProps) {
+export default function Login({
+  onSendOtp,
+  onVerifyOtp,
+  onGoogleIdToken,
+  googleAccount,
+  onCancelGoogle,
+}: LoginProps) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [phone, setPhone] = useState("");
@@ -118,11 +129,11 @@ export default function Login({ onSendOtp, onVerifyOtp, onContinueWithGoogle }: 
     });
   };
 
-  const continueWithGoogle = () => {
+  const continueWithGoogle = (idToken: string) => {
     void run("google", async () => {
       setGoogleError(undefined);
       try {
-        await onContinueWithGoogle();
+        await onGoogleIdToken(idToken);
       } catch (error) {
         setGoogleError(errorMessage(error));
       }
@@ -151,9 +162,13 @@ export default function Login({ onSendOtp, onVerifyOtp, onContinueWithGoogle }: 
         <View style={styles.content}>
           <View style={styles.intro}>
             <Text style={styles.title} accessibilityRole="header">
-              Log in or sign up
+              {googleAccount ? "Verify your mobile number" : "Log in or sign up"}
             </Text>
-            <Text style={styles.lead}>Use your mobile number or Google account to continue.</Text>
+            <Text style={styles.lead}>
+              {googleAccount
+                ? `One last step to continue with ${googleAccount.email ?? "Google"}.`
+                : "Use your mobile number or Google account to continue."}
+            </Text>
           </View>
 
           <PhoneInput
@@ -174,22 +189,30 @@ export default function Login({ onSendOtp, onVerifyOtp, onContinueWithGoogle }: 
             testID="LoginContinue"
           />
 
-          <Divider label="or" />
-
-          <Button
-            variant="secondary"
-            label="Continue with Google"
-            onPress={continueWithGoogle}
-            disabled={pending === "phone"}
-            loading={pending === "google"}
-            leftIcon={<Image source={googleLogo} style={styles.googleIcon} accessible={false} />}
-            testID="LoginGoogle"
-          />
-          {googleError ? (
-            <Text style={styles.error} role="alert" accessibilityLiveRegion="polite">
-              {googleError}
-            </Text>
-          ) : null}
+          {googleAccount ? (
+            <Button
+              variant="ghost"
+              label="Log in another way"
+              onPress={onCancelGoogle}
+              disabled={pending !== null}
+              testID="LoginCancelGoogle"
+            />
+          ) : (
+            <>
+              <Divider label="or" />
+              <GoogleButton
+                onIdToken={continueWithGoogle}
+                onError={setGoogleError}
+                disabled={pending === "phone"}
+                loading={pending === "google"}
+              />
+              {googleError ? (
+                <Text style={styles.error} role="alert" accessibilityLiveRegion="polite">
+                  {googleError}
+                </Text>
+              ) : null}
+            </>
+          )}
         </View>
       </ScrollView>
 

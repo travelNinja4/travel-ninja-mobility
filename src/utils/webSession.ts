@@ -115,6 +115,7 @@ export const handleSessionRequest = async (request: Request, action: string): Pr
   try {
     switch (action) {
       case "verify-otp":
+      case "google":
       case "register":
         return withCookie(await callApi(action, await request.text(), request));
 

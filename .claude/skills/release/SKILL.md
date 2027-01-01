@@ -26,7 +26,7 @@ force-pushes, and never runs `eas build`, `eas submit` or `eas update`.
 - `runtimeVersion` uses the `fingerprint` policy, so an OTA update only reaches installed builds whose native side is
   unchanged. Any native change needs a store build.
 - No CI workflows yet, so the checks in step 4 are the only gate.
-- Never read the contents of `.env` or `.env.*` files. `.env.example` is fine.
+- Never read the contents of `.env` or `.env.*` files.
 
 ## Steps
 
@@ -73,9 +73,8 @@ force-pushes, and never runs `eas build`, `eas submit` or `eas update`.
   updates aren't configured yet and `pnpm dlx eas-cli@latest init` has to be run first.
 - **Env vars:** compare the names on each side:
   `git grep -ohE 'process\.env\.[A-Z0-9_]+' origin/main -- src app.config.ts | sort -u` vs the same for
-  `origin/develop`. Ignore `NODE_ENV`. List any name that's only on `develop` as "New env var: X, add it to the EAS
-  `production` environment", and any name only on `main` as no longer used. Also check
-  `git diff origin/main origin/develop -- .env.example`.
+  `origin/develop`. Ignore `NODE_ENV`. List any name that's only on `develop` as "New env var: X, add it to Vercel and the
+  EAS `production` environment", and any name only on `main` as no longer used.
 
 ### 4. Run the checks on develop
 
@@ -120,7 +119,7 @@ Release of `develop` into `main` (<count> commits).
 ## Deployment notes
 - <"Needs a new store build (<reason>): `pnpm build:prod`, then submit to the stores." or "JavaScript-only: can ship over the air with `pnpm update:prod`.">
 - <"Dependencies changed (<notable changes>): run `pnpm install`." or "No dependency changes.">
-- <"New env var: X, add it to the EAS `production` environment." for each, or "No new env vars.">
+- <"New env var: X, add it to Vercel and the EAS `production` environment." for each, or "No new env vars.">
 - <"App version is still <x.y.z>: bump it before the store build." if flagged; otherwise omit>
 - <"EAS project isn't set up yet: run `pnpm dlx eas-cli@latest init` first." if flagged; otherwise omit>
 
