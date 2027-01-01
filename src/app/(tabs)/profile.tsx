@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import Profile from "@/components/Profile";
 import { useProfileStore } from "@/store/profile";
 import { useSessionStore } from "@/store/session";
-import { confirmAction } from "@/utils/confirmAction";
 import { errorMessage } from "@/utils/errorMessage";
 
 // TODO: editing details, and preferences.
@@ -23,13 +22,6 @@ export default function ProfileScreen() {
   }, [load]);
 
   const logOut = async () => {
-    const confirmed = await confirmAction({
-      title: "Log out?",
-      message: "Saved tours and bookings on this device will be cleared.",
-      confirmLabel: "Log out",
-      destructive: true,
-    });
-    if (!confirmed) return;
     setLoggingOut(true);
     setLogOutError(undefined);
     try {

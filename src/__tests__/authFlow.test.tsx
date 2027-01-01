@@ -153,6 +153,16 @@ describe("login flow", () => {
     await expect(SecureStore.getItemAsync(TOKEN_KEY)).resolves.toBeNull();
   });
 
+  it("logs out from the profile with one press", async () => {
+    api.me = () => ({ status: 200, data: null });
+    await SecureStore.setItemAsync(TOKEN_KEY, "r0");
+    api.refresh = () => ({ status: 200, data: session });
+    await openApp("/profile");
+    await fireEvent.press(await screen.findByRole("button", { name: "Log out" }));
+    await waitFor(() => expect(screen).toHavePathname("/login"));
+    await expect(SecureStore.getItemAsync(TOKEN_KEY)).resolves.toBeNull();
+  });
+
   it("fills the lead traveler from the profile without replacing what was typed", async () => {
     api.me = () => ({
       status: 200,
