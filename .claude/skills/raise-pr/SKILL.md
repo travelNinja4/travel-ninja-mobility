@@ -79,7 +79,8 @@ Note these, because the PR must call them out:
   code, or `app.config.ts` / config plugins changed, a new development build is needed
   (`npm run build:dev` or `npx expo run:ios|android`) — Expo Go and old dev builds won't pick it up.
 - New env vars read (`process.env.EXPO_PUBLIC_*`, or new keys in `src` env modules): they must be added to
-  `.env.example`, `.env.development` / `.env.production`, and the EAS environments (`npx eas-cli@latest env`).
+  each developer's local env files (git-ignored), the Vercel project, and the EAS environments
+  (`npx eas-cli@latest env`).
 - Changes that can't ship over the air (native deps, `app.config.ts` native fields, plugins): flag that they need
   a store build, not just `eas update`.
 
@@ -132,9 +133,8 @@ On `develop` or `main`:
 Then, if the tree is dirty, stage the changes by path (`git add <paths>`, never `-A`), leaving out anything that
 looks like a secret or a local artefact:
 
-- Secrets: `.env.local` / `.env.*.local` and any other untracked `.env*` file (`.env.example`, and edits to the
-  already-tracked `.env.development` / `.env.production`, are fine — they hold only public `EXPO_PUBLIC_*`
-  values; stop and ask if a non-public secret shows up in them), `credentials.json`, `*.pem`, `*.key`, `*.jks`,
+- Secrets: every `.env*` file, including `.env.example` and ones with only public values (all git-ignored; never
+  force-add one), `credentials.json`, `*.pem`, `*.key`, `*.jks`,
   `*.keystore`, `*.p8`, `*.p12`, `*.mobileprovision`, `google-services.json` / `GoogleService-Info.plist` unless
   already tracked.
 - Generated/local: `ios/`, `android/` (Continuous Native Generation — never commit them), `.expo/`, `dist/`,
@@ -171,7 +171,7 @@ Body:
 - [x] npm test
 - [ ] <manual checks a reviewer should do on a device/simulator, e.g. "iOS + Android dev build → open Login → submit empty form → see validation errors">
 
-<"New dependencies — run npm install", "Needs a new development build (native change)", "Not OTA-safe — needs a store build" and/or "New env var: EXPO_PUBLIC_X (add to .env.* and EAS env)" if step 2 flagged them; otherwise omit>
+<"New dependencies — run npm install", "Needs a new development build (native change)", "Not OTA-safe — needs a store build" and/or "New env var: EXPO_PUBLIC_X (add to local .env.*, Vercel and EAS env)" if step 2 flagged them; otherwise omit>
 
 <attribution line the session asks for>
 ```

@@ -6,6 +6,7 @@ import { registerCustomer, type SignupDetails } from "@/utils/authApi";
 
 export default function SignUpScreen() {
   const signup = useSessionStore((state) => state.signup);
+  const googleSignup = useSessionStore((state) => state.googleSignup);
   const signIn = useSessionStore((state) => state.signIn);
   const cancelSignup = useSessionStore((state) => state.cancelSignup);
 
@@ -18,6 +19,14 @@ export default function SignUpScreen() {
   };
 
   return (
-    <SignUp phoneNumber={signup.phoneNumber} onSubmit={createAccount} onRestart={cancelSignup} />
+    <SignUp
+      phoneNumber={signup.phoneNumber}
+      initialDetails={{
+        fullName: googleSignup?.fullName ?? "",
+        email: googleSignup?.email ?? "",
+      }}
+      onSubmit={createAccount}
+      onRestart={cancelSignup}
+    />
   );
 }

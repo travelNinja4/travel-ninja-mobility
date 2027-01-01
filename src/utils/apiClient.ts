@@ -20,7 +20,7 @@ import { env } from "@/constants/env";
 const isWeb = Platform.OS === "web";
 
 // On web these go through our own server, which keeps the refresh token in a cookie; see webSession.ts.
-const SESSION_PATH = /^\/app\/v1\/auth\/(verify-otp|register|refresh|logout)$/;
+const SESSION_PATH = /^\/app\/v1\/auth\/(verify-otp|google|register|refresh|logout)$/;
 
 const urlFor = (path: string): string => {
   const action = isWeb && SESSION_PATH.exec(path)?.[1];

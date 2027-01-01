@@ -46,6 +46,19 @@ describe("SignUp", () => {
 
   /**
    * @test
+   * Details from a Google account are filled in and can be changed.
+   */
+  it("starts with the details it is given", async () => {
+    await render(
+      <SignUp {...baseProps} initialDetails={{ fullName: "Asha Rao", email: "asha@gmail.com" }} />,
+    );
+    expect(screen.getByLabelText("Full name")).toHaveDisplayValue("Asha Rao");
+    await fireEvent.changeText(screen.getByLabelText("Email"), "asha@example.com");
+    expect(screen.getByLabelText("Email")).toHaveDisplayValue("asha@example.com");
+  });
+
+  /**
+   * @test
    * Errors wait for the first Continue; nothing is sent while they remain.
    */
   it("asks for every missing detail", async () => {

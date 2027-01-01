@@ -35,6 +35,14 @@ describe("handleSessionRequest", () => {
     expect(api.mock.calls[0][1].body).toBe('{"otp":"000000"}');
   });
 
+  it("keeps a Google login's refresh token in the cookie too", async () => {
+    api.mockResolvedValue(apiReply(200, session(1)));
+    const response = await post("google", { body: '{"idToken":"t"}' });
+    expect(api.mock.calls[0][0]).toMatch(/\/app\/v1\/auth\/google$/);
+    expect(cookieOf(response)).toContain("tn_refresh=r1");
+    expect(await response.text()).not.toContain("r1");
+  });
+
   it("sets no cookie for a new number that still has to sign up", async () => {
     api.mockResolvedValue(apiReply(200, { user: null, refresh_token: null, signupToken: "s1" }));
     const response = await post("verify-otp");

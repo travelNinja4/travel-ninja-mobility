@@ -1,7 +1,7 @@
 import { env } from "@/constants/env";
 
 import { ApiError } from "./apiClient";
-import { registerCustomer, sendLoginOtp, verifyLoginOtp } from "./authApi";
+import { loginWithGoogle, registerCustomer, sendLoginOtp, verifyLoginOtp } from "./authApi";
 
 const respond = (status: number, body: unknown) =>
   jest.spyOn(globalThis, "fetch").mockResolvedValue({
@@ -137,6 +137,53 @@ describe("verifyLoginOtp", () => {
       code: "INVALID_OTP",
       message: "That code is wrong or has expired. Check it or request a new one.",
     });
+  });
+});
+
+describe("loginWithGoogle", () => {
+  const user = { user_id: 7, email: "asha@example.com", role: "customer", fullName: "Asha Rao" };
+
+  it("returns the session for a linked Google account", async () => {
+    const fetchMock = respond(200, {
+      data: { isNewUser: false, access_token: "a1", refresh_token: "r1", user },
+    });
+    await expect(loginWithGoogle("id-token")).resolves.toEqual({
+      session: { user, access_token: "a1", refresh_token: "r1" },
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`${env.apiUrl}/app/v1/auth/google`);
+    expect(init?.body).toBe('{"idToken":"id-token"}');
+  });
+
+  it("returns what a new Google account needs to sign up, and sends its token with the code", async () => {
+    const fetchMock = respond(200, {
+      data: {
+        isNewUser: true,
+        googleSignupToken: "g1",
+        email: "asha@gmail.com",
+        fullName: "Asha Rao",
+      },
+    });
+    await expect(loginWithGoogle("id-token")).resolves.toEqual({
+      googleSignup: { token: "g1", email: "asha@gmail.com", fullName: "Asha Rao" },
+    });
+
+    await verifyLoginOtp("+91-9876543210", "000000", "g1");
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toMatchObject({
+      googleSignupToken: "g1",
+    });
+  });
+
+  it("points to the mobile number while the API has no Google endpoint", async () => {
+    respond(404, { detail: "Not Found" });
+    await expect(loginWithGoogle("id-token")).rejects.toThrow("Please use your mobile number.");
+  });
+
+  it("explains a rejected Google token", async () => {
+    respond(401, { detail: { message: "x", error_code: "INVALID_GOOGLE_TOKEN" } });
+    await expect(loginWithGoogle("bad")).rejects.toThrow(
+      "Google sign-in didn't work. Please try again.",
+    );
   });
 });
 
